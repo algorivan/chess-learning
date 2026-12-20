@@ -1,4 +1,4 @@
-import type { BiText, MicroLesson } from '../core/types'
+import type { AnnotatedGame, BiText, MicroLesson, PlayableEndgame } from '../core/types'
 
 export interface CurriculumTier {
   tier: 1 | 2 | 3 | 4 | 5
@@ -111,6 +111,149 @@ export const MICRO_LESSONS: MicroLesson[] = [
       },
     ],
   },
+  {
+    id: 'lesson-values',
+    tier: 1,
+    icon: 'Q',
+    title: { en: 'Piece Values & Good Trades', id: 'Nilai Bidak & Pertukaran Untung' },
+    summary: {
+      en: 'Master piece values (P=1, N/B=3, R=5, Q=9) so you always make winning captures.',
+      id: 'Kuasai nilai bidak (P=1, K/G=3, B=5, M=9) agar selalu mengambil pertukaran yang menguntungkan.',
+    },
+    steps: [
+      {
+        fen: '6k1/5ppp/8/4r3/8/2B5/5PPP/6K1 w - - 0 1',
+        prompt: {
+          en: 'A Rook (5) is worth more than a Bishop (3). Capture Black’s undefended Rook on e5!',
+          id: 'Benteng (5) jauh lebih berharga dari Gajah (3). Makan Benteng Hitam yang tak terjaga di e5!',
+        },
+        hint: {
+          en: 'Follow the dark-square diagonal from c3 to e5.',
+          id: 'Ikuti diagonal petak gelap dari c3 menuju e5.',
+        },
+        accepted: [
+          {
+            san: 'Bxe5',
+            feedback: {
+              en: 'Great eye! Winning a free Rook (+5) decides most games right away.',
+              id: 'Jeli sekali! Merebut Benteng gratis (+5) langsung memberi keunggulan telak.',
+            },
+            arrows: [{ from: 'c3', to: 'e5', color: GREEN }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Slide your bishop from c3 to capture the rook on e5.',
+          id: 'Geser gajah Anda dari c3 untuk memakan benteng di e5.',
+        },
+      },
+      {
+        fen: '6k1/5ppp/3p4/4r3/8/2B5/4QPPP/6K1 w - - 0 1',
+        prompt: {
+          en: 'Now Black’s d6 pawn protects e5! Which piece should capture e5 so White WINS the exchange instead of losing the Queen (9)?',
+          id: 'Sekarang pion d6 menjaga e5! Bidak mana yang harus memakan e5 agar Putih UNTUNG pertukaran, bukan kehilangan Menteri (9)?',
+        },
+        hint: {
+          en: 'Trade your 3-point Bishop for their 5-point Rook (+2 profit) — do NOT use your 9-point Queen!',
+          id: 'Tukar Gajah (3) dengan Benteng (5) agar untung +2 — JANGAN pakai Menteri (9)!',
+        },
+        accepted: [
+          {
+            san: 'Bxe5',
+            reply: 'dxe5',
+            feedback: {
+              en: 'Smart trade! Losing a Bishop (3) to win a Rook (5) is a +2 "exchange win".',
+              id: 'Pertukaran cerdas! Menukar Gajah (3) demi Benteng (5) memberi keuntungan materi +2.',
+            },
+            arrows: [{ from: 'c3', to: 'e5', color: GREEN }],
+          },
+        ],
+        traps: [
+          {
+            san: 'Qxe5',
+            feedback: {
+              en: 'Oops! After dxe5, you lost a 9-point Queen for a 5-point Rook (−4)! Always capture with the lower-value piece first.',
+              id: 'Aduh! Setelah dxe5, Anda kehilangan Menteri (9) demi Benteng (5) (−4)! Selalu makan dengan bidak bernilai lebih kecil dulu.',
+            },
+            arrows: [{ from: 'd6', to: 'e5', color: RED }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Compare Bishop (3) vs Queen (9) — capture e5 with your Bishop!',
+          id: 'Bandingkan Gajah (3) vs Menteri (9) — makan e5 dengan Gajah!',
+        },
+      },
+    ],
+  },
+  {
+    id: 'lesson-special-rules',
+    tier: 1,
+    icon: 'R',
+    title: { en: 'Special Rules: Castling & En Passant', id: 'Aturan Khusus: Rokade & En Passant' },
+    summary: {
+      en: 'Practice the two special rules that surprise beginners: Castling to safety and En Passant.',
+      id: 'Latih dua aturan khusus yang sering membingungkan pemula: Rokade dan En Passant.',
+    },
+    steps: [
+      {
+        fen: '4r1k1/ppp2ppp/8/8/4p3/4P3/PPP2PPP/R3K2R w KQ - 0 1',
+        prompt: {
+          en: 'Castle kingside (move King two squares toward the h1 Rook) to get off the open e-file!',
+          id: 'Lakukan rokade pendek (geser Raja 2 petak ke arah Benteng h1) untuk keluar dari lajur e!',
+        },
+        hint: {
+          en: 'Drag or tap your King from e1 to g1 — the Rook jumps to f1 automatically.',
+          id: 'Seret atau ketuk Raja dari e1 ke g1 — Benteng otomatis melompat ke f1.',
+        },
+        accepted: [
+          {
+            san: 'O-O',
+            feedback: {
+              en: 'Safe and sound! Castling protects your king and activates your rook in one turn.',
+              id: 'Aman! Rokade melindungi raja sekaligus mengaktifkan benteng dalam satu giliran.',
+            },
+            arrows: [{ from: 'e1', to: 'g1', color: GREEN }],
+          },
+          {
+            san: 'O-O-O',
+            feedback: {
+              en: 'Queenside castling works too! Your rook immediately takes the open d-file.',
+              id: 'Rokade panjang juga keren! Benteng langsung aktif menguasai lajur d.',
+            },
+            arrows: [{ from: 'e1', to: 'c1', color: GREEN }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Move your King two squares toward a corner Rook (e1 → g1 or e1 → c1).',
+          id: 'Geser Raja Anda dua petak ke arah salah satu Benteng (e1 → g1 atau e1 → c1).',
+        },
+      },
+      {
+        fen: '6k1/5ppp/8/3pP3/8/8/5PPP/6K1 w - d6 0 1',
+        prompt: {
+          en: 'Black just moved d7–d5 two squares past your e5 pawn. Capture it en passant on d6!',
+          id: 'Hitam baru saja mendorong d7–d5 melewati pion e5 Anda. Makan secara en passant di d6!',
+        },
+        hint: {
+          en: 'Move your e5 pawn diagonally onto the empty d6 square.',
+          id: 'Gerakkan pion e5 secara diagonal ke petak kosong d6.',
+        },
+        accepted: [
+          {
+            san: 'exd6',
+            feedback: {
+              en: 'Nice! En passant lets a pawn on the 5th rank capture an enemy pawn that just jumped two squares past it.',
+              id: 'Mantap! En passant mengizinkan pion di baris ke-5 memakan pion lawan yang baru melompat dua petak melewatinya.',
+            },
+            arrows: [{ from: 'e5', to: 'd6', color: GREEN }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Move the e5 pawn diagonally to d6 to execute en passant!',
+          id: 'Geser pion e5 secara diagonal ke d6 untuk melakukan en passant!',
+        },
+      },
+    ],
+  },
 
   // ==================== TIER 2 ====================
   {
@@ -202,6 +345,68 @@ export const MICRO_LESSONS: MicroLesson[] = [
         fallbackFeedback: {
           en: 'Look at the 8th rank — can your rook deliver check there?',
           id: 'Lihat baris ke-8 — bisakah benteng Anda memberi skak di sana?',
+        },
+      },
+    ],
+  },
+  {
+    id: 'lesson-skewer-discovered',
+    tier: 2,
+    icon: 'B',
+    title: { en: 'Skewers & Discovered Attacks', id: 'Tusukan (Skewer) & Serangan Terbuka' },
+    summary: {
+      en: 'Spot hidden x-ray lines so one move creates two threats your opponent cannot stop.',
+      id: 'Temukan garis tembus tersembunyi agar satu langkah menciptakan dua ancaman yang tak terbendung.',
+    },
+    steps: [
+      {
+        fen: '4q3/8/8/4k3/8/8/7K/R7 w - - 0 1',
+        prompt: {
+          en: 'A Skewer is a reverse pin: attack the MORE valuable piece (the King) first so it must step aside and expose the Queen!',
+          id: 'Tusukan (Skewer) adalah kebalikan pin: serang bidak yang LEBIH berharga (Raja) dulu agar ia menyingkir dan membuka Menteri di belakangnya!',
+        },
+        hint: {
+          en: 'Slide your rook to the e-file to check the king.',
+          id: 'Geser benteng ke lajur e untuk menskak raja.',
+        },
+        accepted: [
+          {
+            san: 'Re1+',
+            feedback: {
+              en: 'Bullseye! The king must move off the e-file and White wins the Black queen next.',
+              id: 'Tepat sasaran! Raja terpaksa meninggalkan lajur e dan Putih merebut menteri Hitam.',
+            },
+            arrows: [{ from: 'e1', to: 'e5', color: GREEN }, { from: 'e5', to: 'e8', color: GOLD, dashed: true }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Use Re1+ to line up against both the king and queen on the e-file.',
+          id: 'Gunakan Re1+ agar segaris dengan raja dan menteri di lajur e.',
+        },
+      },
+      {
+        fen: '4k3/8/r7/8/8/8/4B3/4R1K1 w - - 0 1',
+        prompt: {
+          en: 'Move the bishop to capture Black’s rook while uncovering a hidden check from your e1 rook!',
+          id: 'Geser gajah untuk memakan benteng Hitam sambil membuka skak tersembunyi dari benteng e1!',
+        },
+        hint: {
+          en: 'Your e2 bishop can take on a6 while revealing check on e8.',
+          id: 'Gajah e2 bisa memakan di a6 sekaligus membuka skak ke e8.',
+        },
+        accepted: [
+          {
+            san: 'Bxa6+',
+            feedback: {
+              en: 'Discovered check! Black must answer the rook check and cannot recapture your bishop.',
+              id: 'Skak terbuka! Hitam wajib mengatasi skak benteng dan tak sempat membalas makan gajah.',
+            },
+            arrows: [{ from: 'e2', to: 'a6', color: GREEN }, { from: 'e1', to: 'e8', color: RED }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Capture the a6 rook with your bishop (Bxa6+) to reveal the rook’s check!',
+          id: 'Makan benteng a6 dengan gajah (Bxa6+) untuk membuka skak benteng!',
         },
       },
     ],
@@ -499,6 +704,98 @@ export const MICRO_LESSONS: MicroLesson[] = [
       },
     ],
   },
+  {
+    id: 'lesson-scholars-defense',
+    tier: 3,
+    icon: 'K',
+    title: { en: "Defending Scholar's Mate (Qh5)", id: 'Menangkis Mat Empat Langkah (Qh5)' },
+    summary: {
+      en: 'Never lose in 4 moves again — calmly defend e5 and f7 while gaining tempo against White’s early queen.',
+      id: 'Jangan pernah kalah dalam 4 langkah lagi — jaga e5 dan f7 dengan tenang sambil mengusir menteri Putih.',
+    },
+    steps: [
+      {
+        fen: 'rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2',
+        orientation: 'b',
+        prompt: {
+          en: 'White played 2.Qh5 attacking e5 (NOT f7 yet!). Defend e5 first while developing a piece — do NOT push g6 yet!',
+          id: 'Putih main 2.Qh5 menyerang e5 (BELUM f7!). Bela e5 dulu sambil mengembangkan perwira — JANGAN dorong g6 dulu!',
+        },
+        hint: {
+          en: 'Develop the b8 knight to protect e5.',
+          id: 'Kembangkan kuda b8 untuk melindungi e5.',
+        },
+        accepted: [
+          {
+            san: 'Nc6',
+            reply: 'Bc4',
+            feedback: {
+              en: 'Calm and accurate! 2...Nc6 defends e5 cleanly. Now White plays 3.Bc4 threatening Qxf7#!',
+              id: 'Tenang dan akurat! 2...Nc6 menjaga e5 dengan rapi. Kini Putih main 3.Bc4 mengancam Qxf7#!',
+            },
+            arrows: [{ from: 'c6', to: 'e5', color: GREEN }],
+          },
+        ],
+        traps: [
+          {
+            san: 'g6',
+            feedback: {
+              en: 'Too early! After 2...g6?, 3.Qxe5+ forks your king AND your h8 rook!',
+              id: 'Terlalu cepat! Setelah 2...g6?, 3.Qxe5+ menggarpu raja DAN benteng h8 Anda!',
+            },
+            arrows: [{ from: 'h5', to: 'e5', color: RED }, { from: 'e5', to: 'h8', color: RED, dashed: true }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Protect e5 first by developing Nc6!',
+          id: 'Lindungi e5 terlebih dahulu dengan Nc6!',
+        },
+      },
+      {
+        fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+        orientation: 'b',
+        prompt: {
+          en: 'NOW White threatens Qxf7#! Push the pawn that blocks the queen and kicks her away.',
+          id: 'SEKARANG Putih mengancam Qxf7#! Dorong pion yang menutup jalur menteri sekaligus mengusirnya.',
+        },
+        hint: {
+          en: 'Push g7 to g6 — e5 is already protected by your c6 knight!',
+          id: 'Dorong g7 ke g6 — e5 kini sudah aman dijaga kuda c6!',
+        },
+        accepted: [
+          {
+            san: 'g6',
+            feedback: {
+              en: 'Perfect! Now after 4.Qf3 Nf6, Black has zero danger and a huge lead in development.',
+              id: 'Sempurna! Setelah 4.Qf3 Nf6, Hitam benar-benar aman dan unggul jauh dalam perkembangan perwira.',
+            },
+            arrows: [{ from: 'g6', to: 'h5', color: GREEN }],
+          },
+          {
+            san: 'Qe7',
+            feedback: {
+              en: 'Solid! Qe7 also guards f7 cleanly, though g6 gains extra tempo against White’s queen.',
+              id: 'Solid! Qe7 juga melindungi f7 dengan aman, sementara g6 memberi tempo tambahan mengusir menteri.',
+            },
+          },
+        ],
+        traps: [
+          {
+            san: 'Nf6',
+            feedback: {
+              en: 'Watch out! 3...Nf6?? allows 4.Qxf7# immediate checkmate!',
+              id: 'Awas! 3...Nf6?? langsung terkena skakmat 4.Qxf7#!',
+            },
+            arrows: [{ from: 'h5', to: 'f7', color: RED }],
+          },
+        ],
+        fallbackFeedback: {
+          en: 'Stop Qxf7# by pushing g6!',
+          id: 'Hentikan Qxf7# dengan mendorong pion g6!',
+        },
+      },
+    ],
+  },
 
   // ==================== TIER 4 ====================
   {
@@ -647,9 +944,172 @@ export const MICRO_LESSONS: MicroLesson[] = [
   },
 ]
 
-export const SAMPLE_PGN = `[Event "Classroom Demo · Opera-Style Tactics"]
-[White "Student White"]
-[Black "Student Black"]
+export const SAMPLE_PGN = `[Event "Opera Game · Morphy 1858"]
+[White "Paul Morphy"]
+[Black "Duke Karl / Count Isouard"]
 [Result "1-0"]
 
 1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`
+
+export const PLAYABLE_ENDGAMES: PlayableEndgame[] = [
+  {
+    id: 'eg-ladder',
+    title: { en: 'Ladder Mate (2 Rooks vs King)', id: 'Mat Tangga (2 Benteng vs Raja)' },
+    summary: {
+      en: 'Use two rooks like alternating steps of a ladder to drive the Black king to the edge.',
+      id: 'Gunakan dua benteng bergantian seperti anak tangga untuk mendorong raja Hitam ke tepi papan.',
+    },
+    goal: 'checkmate',
+    fen: '8/8/8/4k3/8/8/R7/1R4K1 w - - 0 1',
+    playerColor: 'w',
+    stockfishSkill: 6,
+    targetMoves: 10,
+    tip: {
+      en: 'Alternate rank checks (Ra5+, Rb6+, Ra7+...) — if the king attacks a rook, slide it to the far side!',
+      id: 'Beri skak baris bergantian (Ra5+, Rb6+, Ra7+...) — jika raja mendekati benteng, geser ke sisi jauh papan!',
+    },
+  },
+  {
+    id: 'eg-queen',
+    title: { en: 'Queen + King vs King (No Stalemate!)', id: 'Menteri + Raja vs Raja (Anti Remis!)' },
+    summary: {
+      en: 'Shrink the box around Black’s king with your queen, then bring your king in for checkmate.',
+      id: 'Kecilkan kotak ruang raja Hitam dengan menteri, lalu dekatkan raja Anda untuk skakmat tanpa remis buntu.',
+    },
+    goal: 'checkmate',
+    fen: '8/8/8/4k3/8/8/4Q3/4K3 w - - 0 1',
+    playerColor: 'w',
+    stockfishSkill: 8,
+    targetMoves: 14,
+    tip: {
+      en: 'Keep your queen a knight’s jump away to trap the king on the edge, leaving 2 escape squares until your king arrives.',
+      id: 'Jaga jarak lompatan kuda dengan menteri agar raja terdesak ke tepi, sisakan 2 petak sampai raja Anda tiba.',
+    },
+  },
+  {
+    id: 'eg-rook',
+    title: { en: 'Rook + King vs King (Opposition)', id: 'Benteng + Raja vs Raja (Oposisi)' },
+    summary: {
+      en: 'Cut off the enemy king, take direct opposition with your king, and sweep the rank with your rook.',
+      id: 'Potong gerak raja lawan, ambil oposisi langsung dengan raja Anda, lalu sapu baris dengan benteng.',
+    },
+    goal: 'checkmate',
+    fen: '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1',
+    playerColor: 'w',
+    stockfishSkill: 10,
+    targetMoves: 18,
+    tip: {
+      en: 'When both kings face each other with 1 square between them (opposition), check with the rook to push the king back a rank!',
+      id: 'Saat kedua raja berhadapan berjarak 1 petak (oposisi), beri skak benteng untuk memaksa raja mundur satu baris!',
+    },
+  },
+  {
+    id: 'eg-pawn-key',
+    title: { en: 'King + Pawn Promotion (Key Squares)', id: 'Promosi Pion + Raja (Petak Kunci)' },
+    summary: {
+      en: 'Lead with your KING in front of the pawn! Reach the key squares and promote safely.',
+      id: 'Pimpin dengan RAJA di depan pion! Kuasai petak kunci di depan pion dan promosikan dengan aman.',
+    },
+    goal: 'promote',
+    fen: '4k3/8/8/4K3/4P3/8/8/8 w - - 0 1',
+    playerColor: 'w',
+    stockfishSkill: 12,
+    targetMoves: 12,
+    tip: {
+      en: 'Never push the pawn ahead of your king too early — walk your king to d6 or f6 first to seize opposition!',
+      id: 'Jangan dorong pion mendahului raja terlalu cepat — bawa raja ke d6 atau f6 dulu untuk memegang kendali!',
+    },
+  },
+  {
+    id: 'eg-square',
+    title: { en: 'Passed Pawn Race (Rule of the Square)', id: 'Balapan Pion Bebas (Aturan Kotak)' },
+    summary: {
+      en: 'Push your outside passed pawn cleanly to rank 8 before Black’s king can catch it!',
+      id: 'Dorong pion bebas Anda melaju ke baris ke-8 sebelum raja Hitam sempat mengejarnya!',
+    },
+    goal: 'promote',
+    fen: '8/8/8/1k6/7P/8/8/6K1 w - - 0 1',
+    playerColor: 'w',
+    stockfishSkill: 12,
+    targetMoves: 6,
+    tip: {
+      en: 'Draw a mental square from h4 to h8 to d8 to d4 — Black’s king on b5 is outside the square, so just sprint!',
+      id: 'Bayangkan kotak h4–h8–d8–d4 — raja Hitam di b5 berada di luar kotak, jadi langsung dorong pion tanpa ragu!',
+    },
+  },
+  {
+    id: 'eg-rook-mate-net',
+    title: { en: 'Bishop + Rook Mating Net', id: 'Jaring Skakmat Gajah + Benteng' },
+    summary: {
+      en: 'Coordinate rook and bishop with your king to trap and checkmate Black’s lone king.',
+      id: 'Koordinasikan benteng, gajah, dan raja untuk mengurung dan menskakmat raja Hitam.',
+    },
+    goal: 'checkmate',
+    fen: '6k1/8/5K2/8/2B5/8/8/3R4 w - - 0 1',
+    playerColor: 'w',
+    stockfishSkill: 10,
+    targetMoves: 8,
+    tip: {
+      en: 'Seal the corner with your king on f6 and bishop on the dark diagonal, then deliver check on the 8th rank!',
+      id: 'Kunci sudut dengan raja di f6 dan gajah di diagonal gelap, lalu tutup dengan skak di baris ke-8!',
+    },
+  },
+]
+
+export const CURATED_GAMES: AnnotatedGame[] = [
+  {
+    id: 'game-opera',
+    title: { en: 'Paul Morphy · The Opera Game (1858)', id: 'Paul Morphy · Partai Opera (1858)' },
+    level: { en: 'Classic Tactics', id: 'Taktik Klasik' },
+    summary: {
+      en: 'The most famous teaching game in chess history: rapid development, pins, and a queen sacrifice mate.',
+      id: 'Partai belajar paling terkenal sepanjang sejarah: perkembangan cepat, pin, dan skakmat pengorbanan menteri.',
+    },
+    pgn: SAMPLE_PGN,
+  },
+  {
+    id: 'game-scholars-refuted',
+    title: { en: "Refuting Scholar's Mate (Beginner Lesson)", id: 'Menghukum Mat Empat Langkah (Pemula)' },
+    level: { en: 'Beginner', id: 'Pemula' },
+    summary: {
+      en: 'See how calm development crushes an early queen attack and traps White’s pieces.',
+      id: 'Lihat bagaimana perkembangan tenang menghancurkan serangan menteri dini.',
+    },
+    pgn: `[Event "Classroom Showcase · Scholar's Mate Refuted"]
+[White "Early Queen"]
+[Black "Solid Defense"]
+[Result "0-1"]
+
+1. e4 e5 2. Qh5 Nc6 3. Bc4 g6 4. Qf3 Nf6 5. g4 Nd4 6. Qd1 d5 7. exd5 Bxg4 8. f3 Bf5 9. d3 Nxd5 10. c3 Qh4+ 11. Kf1 O-O-O 12. cxd4 exd4 0-1`,
+  },
+  {
+    id: 'game-fried-liver',
+    title: { en: 'Italian Two Knights · Fried Liver Lesson', id: 'Pembukaan Italia · Pelajaran Fried Liver' },
+    level: { en: 'Club Tactics', id: 'Taktik Klub' },
+    summary: {
+      en: 'A sharp tactical battle demonstrating why king safety in the center is critical.',
+      id: 'Pertarungan taktis tajam yang membuktikan betapa vitalnya keamanan raja di pusat.',
+    },
+    pgn: `[Event "Classroom Showcase · Fried Liver"]
+[White "Attacking White"]
+[Black "Counterplay Black"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7 7. Qf3+ Ke6 8. Nc3 Nce7 9. d4 c6 10. O-O Kd7 11. dxe5 Kc7 12. Rd1 Be6 13. Ne4 1-0`,
+  },
+  {
+    id: 'game-back-rank',
+    title: { en: 'Back-Rank Blunder Showcase', id: 'Studi Kasus Blunder Baris Belakang' },
+    level: { en: 'Blunder Lab', id: 'Lab Blunder' },
+    summary: {
+      en: 'A realistic student game packed with instructive tactical turning points to scan in Blunder Lab.',
+      id: 'Partai siswa realistis penuh titik balik taktis yang sangat cocok dipindai di Lab Blunder.',
+    },
+    pgn: `[Event "Classroom Showcase · Back Rank"]
+[White "Student A"]
+[Black "Student B"]
+[Result "1-0"]
+
+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 13. dxe5 Nxe5 14. Nxe5 Qxe5 15. f4 Qe7 16. Qh5 Be6 17. Bd3 g6 18. Qh6 Rfd8 19. f5 Bd5 20. f6 Qf8 21. Qh4 Rd6 22. e4 Be6 23. e5 Rd5 24. Re1 Rad8 25. Bc2 Rd4 26. Qg3 Rg4 27. Qe3 Bd5 28. g3 Qb4 29. Bd1 Re4 30. Qh6 Rxe1+ 31. Kf2 Qf8 32. Qxf8+ Kxf8 33. Kxe1 1-0`,
+  },
+]

@@ -6,22 +6,30 @@ export interface BiText {
 }
 
 export type AppMode = 'learn' | 'studio'
+export type ThemeMode = 'light' | 'dark'
+export type BoardTheme = 'walnut' | 'emerald' | 'slate'
+export type AudioSource = 'elevenlabs' | 'synth'
+
+export type MoveBadgeKind = 'brilliant' | 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+
+export interface MoveBadge {
+  square: string
+  kind: MoveBadgeKind
+}
 
 export interface ArrowMark {
   from: string
   to: string
   color: string
   dashed?: boolean
+  /** Optional short badge rendered on the arrow (e.g. "P1".."P5" for pair voting). */
+  label?: string
 }
 
 export interface CircleMark {
   square: string
   color: string
 }
-
-export type BoardMark =
-  | { kind: 'arrow'; from: string; to: string; color: string; dashed?: boolean }
-  | { kind: 'circle'; square: string; color: string }
 
 export interface EngineEval {
   /** White-perspective score in centipawns. Mate is +/- (10000 - ply). */
@@ -40,6 +48,7 @@ export interface EngineEval {
 
 export type TacticalMotif =
   | 'foundation'
+  | 'opening'
   | 'fork'
   | 'pin'
   | 'skewer'
@@ -57,6 +66,7 @@ export type TacticalMotif =
 export type PuzzleGroup =
   | 'Foundations'
   | 'Tactics'
+  | 'Openings'
   | 'Mastery'
   | 'Intermediate'
   | 'Endgame'
@@ -65,6 +75,7 @@ export type PuzzleGroup =
 export interface PuzzleItem {
   id: string
   tier: 1 | 2 | 3 | 4 | 5
+  difficulty?: 1 | 2 | 3
   group: PuzzleGroup
   motif: TacticalMotif
   title: BiText
@@ -121,6 +132,26 @@ export interface MicroLesson {
   steps: LessonStep[]
 }
 
+export interface PlayableEndgame {
+  id: string
+  title: BiText
+  summary: BiText
+  goal: 'checkmate' | 'promote'
+  fen: string
+  playerColor: 'w' | 'b'
+  stockfishSkill: number
+  targetMoves: number
+  tip: BiText
+}
+
+export interface AnnotatedGame {
+  id: string
+  title: BiText
+  level: BiText
+  summary: BiText
+  pgn: string
+}
+
 export interface SrsCard {
   puzzleId: string
   ease: number
@@ -144,14 +175,21 @@ export interface UserPreferences {
   lang: Lang
   mode: AppMode
   sound: boolean
+  volume: number
+  audioSource: AudioSource
+  theme: ThemeMode
+  boardTheme: BoardTheme
   showLegal: boolean
   showEvalBar: boolean
+  smartboardMode: boolean
+  mirrorStudio: boolean
 }
 
 export interface PersistedState {
   version: 2
   prefs: UserPreferences
   completedLessons: string[]
+  completedEndgames: string[]
   srs: Record<string, SrsCard>
   personalPuzzles: PuzzleItem[]
   savedPositions: SavedPosition[]
@@ -167,5 +205,22 @@ export type LabKind =
   | 'evaluate'
   | 'calculation'
   | 'play'
+  | 'endgame'
   | 'guess'
   | 'blunder'
+
+export interface PairTeam {
+  id: number
+  label: string
+  color: string
+  studentA: string
+  studentB: string
+  score: number
+  turns: number
+}
+
+export interface TablePairing {
+  table: number
+  white: string
+  black: string
+}

@@ -33,3 +33,11 @@ if (fs.existsSync(soundsSrc)) {
     }
   }
 }
+
+// Copy PWA manifest & offline service worker into public/
+for (const pwaFile of ['manifest.webmanifest', 'sw.js']) {
+  const srcFile = path.join(__dirname, 'src', 'assets', pwaFile)
+  if (fs.existsSync(srcFile)) {
+    fs.copyFileSync(srcFile, path.join(publicDir, pwaFile))
+  }
+}

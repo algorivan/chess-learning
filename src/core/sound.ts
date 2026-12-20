@@ -1,3 +1,5 @@
+import { progressStore } from './srs'
+
 export type SoundEffect =
   | 'pickup'
   | 'move'
@@ -259,12 +261,16 @@ export function playSound(effect: SoundEffect, enabled: boolean): void {
   if (!preloaded) preloadSounds()
 
   try {
-    const cached = bufferCache.get(effect)
+    const masterVolume = Math.max(0, Math.min(1, progressStore.state.prefs.volume ?? 0.85))
+    if (masterVolume <= 0.01) return
+
+    const useSynthOnly = progressStore.state.prefs.audioSource === 'synth'
+    const cached = useSynthOnly ? 'missing' : bufferCache.get(effect)
     if (cached && cached !== 'missing') {
       const src = ctx.createBufferSource()
       src.buffer = cached
       const gain = ctx.createGain()
-      gain.gain.value = EFFECT_GAIN[effect] ?? 0.8
+      gain.gain.value = (EFFECT_GAIN[effect] ?? 0.8) * masterVolume
       src.connect(gain)
       gain.connect(ctx.destination)
       src.start(0)
@@ -273,7 +279,7 @@ export function playSound(effect: SoundEffect, enabled: boolean): void {
 
     // Play procedural fallback immediately (zero latency!) while triggering async fetch for next time
     synthesizeFallback(ctx, effect)
-    if (!cached) {
+    if (!useSynthOnly && !cached) {
       void fetchSoundBuffer(ctx, effect)
     }
   } catch {

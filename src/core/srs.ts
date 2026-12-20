@@ -6,6 +6,7 @@ import type {
   PuzzleItem,
   SavedPosition,
   SrsCard,
+  TacticalMotif,
 } from './types'
 
 const STORAGE_KEY = 'chess_atelier_v2'
@@ -35,10 +36,17 @@ function defaultState(): PersistedState {
       lang: 'en',
       mode: 'learn',
       sound: true,
+      volume: 0.85,
+      audioSource: 'elevenlabs',
+      theme: 'light',
+      boardTheme: 'walnut',
       showLegal: true,
       showEvalBar: false,
+      smartboardMode: false,
+      mirrorStudio: false,
     },
     completedLessons: [],
+    completedEndgames: [],
     srs: {},
     personalPuzzles: [],
     savedPositions: [],
@@ -46,10 +54,6 @@ function defaultState(): PersistedState {
   }
 }
 
-/**
- * Safely migrate legacy v1 `localStorage.ca` saved positions WITHOUT wiping
- * the user's custom notes/descriptions.
- */
 export function migrateLegacyPositions(rawLegacy: string | null): SavedPosition[] {
   if (!rawLegacy) return []
   try {
@@ -82,6 +86,7 @@ export function loadPersistedState(storage?: Storage): PersistedState {
         version: 2,
         prefs: { ...fallback.prefs, ...(parsed.prefs ?? {}) },
         completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
+        completedEndgames: Array.isArray(parsed.completedEndgames) ? parsed.completedEndgames : [],
         srs: parsed.srs && typeof parsed.srs === 'object' ? parsed.srs : {},
         personalPuzzles: Array.isArray(parsed.personalPuzzles) ? parsed.personalPuzzles : [],
         savedPositions: Array.isArray(parsed.savedPositions) ? parsed.savedPositions : [],
@@ -89,7 +94,6 @@ export function loadPersistedState(storage?: Storage): PersistedState {
       }
     }
 
-    // One-time migration from v1 `ca`
     const migrated = migrateLegacyPositions(store.getItem(LEGACY_KEY))
     if (migrated.length) {
       fallback.savedPositions = migrated
@@ -100,12 +104,6 @@ export function loadPersistedState(storage?: Storage): PersistedState {
   return fallback
 }
 
-/**
- * SM-2 lite scheduler for chess pattern retention.
- * - 'clean': solved on 1st attempt without hints (interval grows 1d -> 3d -> 7d -> ...)
- * - 'assisted': solved with hint or after 1 retry (short 1d review)
- * - 'missed': revealed solution or multiple errors (due immediately / 10 min later)
- */
 export function computeNextSrsCard(
   existing: SrsCard | undefined,
   puzzleId: string,
@@ -144,11 +142,18 @@ export function computeNextSrsCard(
     base.reps = 0
     base.intervalDays = 0
     base.ease = Math.max(1.3, Number((base.ease - 0.2).toFixed(2)))
-    // Due again in 10 minutes so missed patterns reappear in the same / next session
     base.dueAt = now + 10 * 60 * 1000
   }
 
   return base
+}
+
+export interface MotifStat {
+  motif: TacticalMotif
+  total: number
+  solved: number
+  attempts: number
+  accuracy: number
 }
 
 export function createProgressStore(storage?: Storage) {
@@ -196,10 +201,17 @@ export function createProgressStore(storage?: Storage) {
     save()
   }
 
+  function markEndgameComplete(endgameId: string, now = Date.now()) {
+    if (!state.completedEndgames.includes(endgameId)) {
+      state.completedEndgames.push(endgameId)
+    }
+    bumpStreak(now)
+    save()
+  }
+
   function addPersonalPuzzle(puzzle: PuzzleItem) {
     if (state.personalPuzzles.some((p) => p.fen === puzzle.fen)) return false
     state.personalPuzzles.unshift(puzzle)
-    // Make it immediately due in SRS review queue
     state.srs[puzzle.id] = {
       puzzleId: puzzle.id,
       ease: 2.1,
@@ -246,17 +258,15 @@ export function createProgressStore(storage?: Storage) {
   }
 
   function getDuePuzzleIds(allPuzzleIds: string[], now = Date.now()): string[] {
-    // Include previously seen due cards first (most overdue first), plus personal puzzles
     const dueSeen = Object.values(state.srs)
       .filter((c) => allPuzzleIds.includes(c.puzzleId) && c.dueAt <= now)
       .sort((a, b) => a.dueAt - b.dueAt)
       .map((c) => c.puzzleId)
 
-    // Also include up to 5 unseen puzzles if due queue is small, so learners always have fresh blind practice
     const unseen = allPuzzleIds.filter((id) => !state.srs[id])
     const combined = [...dueSeen]
     for (const id of unseen) {
-      if (combined.length >= 10) break
+      if (combined.length >= 12) break
       combined.push(id)
     }
     return combined
@@ -267,10 +277,70 @@ export function createProgressStore(storage?: Storage) {
     return Boolean(card && (card.lastResult === 'clean' || card.lastResult === 'assisted'))
   }
 
+  function getMotifStats(puzzles: PuzzleItem[]): MotifStat[] {
+    const map = new Map<TacticalMotif, { total: number; solved: number; attempts: number; clean: number }>()
+    for (const p of puzzles) {
+      const entry = map.get(p.motif) ?? { total: 0, solved: 0, attempts: 0, clean: 0 }
+      entry.total += 1
+      const card = state.srs[p.id]
+      if (card) {
+        entry.attempts += card.attempts
+        entry.clean += card.firstTrySolves
+        if (card.lastResult === 'clean' || card.lastResult === 'assisted') {
+          entry.solved += 1
+        }
+      }
+      map.set(p.motif, entry)
+    }
+    return Array.from(map.entries())
+      .map(([motif, v]) => ({
+        motif,
+        total: v.total,
+        solved: v.solved,
+        attempts: v.attempts,
+        accuracy: v.attempts > 0 ? Math.round((v.clean / v.attempts) * 100) : 0,
+      }))
+      .sort((a, b) => b.total - a.total)
+  }
+
+  function getWeakestMotif(puzzles: PuzzleItem[]): TacticalMotif | null {
+    const stats = getMotifStats(puzzles)
+    const attempted = stats.filter((s) => s.attempts > 0)
+    if (attempted.length) {
+      attempted.sort((a, b) => a.accuracy - b.accuracy || a.solved / a.total - b.solved / b.total)
+      return attempted[0].motif
+    }
+    const unsolved = stats.filter((s) => s.solved < s.total)
+    return unsolved[0]?.motif ?? stats[0]?.motif ?? null
+  }
+
+  function exportProgressJson(): string {
+    return JSON.stringify(state, null, 2)
+  }
+
+  function importProgressJson(raw: string): boolean {
+    try {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>
+      if (parsed.version !== 2 || !parsed.prefs) return false
+      Object.assign(state.prefs, parsed.prefs)
+      if (Array.isArray(parsed.completedLessons)) state.completedLessons = parsed.completedLessons
+      if (Array.isArray(parsed.completedEndgames)) state.completedEndgames = parsed.completedEndgames
+      if (parsed.srs && typeof parsed.srs === 'object') state.srs = parsed.srs
+      if (Array.isArray(parsed.personalPuzzles)) state.personalPuzzles = parsed.personalPuzzles
+      if (Array.isArray(parsed.savedPositions)) state.savedPositions = parsed.savedPositions
+      if (parsed.dailyStreak) state.dailyStreak = parsed.dailyStreak
+      save()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   return {
     state,
     recordPuzzleOutcome,
     markLessonComplete,
+    markEndgameComplete,
     addPersonalPuzzle,
     removePersonalPuzzle,
     savePosition,
@@ -279,6 +349,10 @@ export function createProgressStore(storage?: Storage) {
     setMode,
     getDuePuzzleIds,
     isPuzzleSolved,
+    getMotifStats,
+    getWeakestMotif,
+    exportProgressJson,
+    importProgressJson,
     save,
   }
 }

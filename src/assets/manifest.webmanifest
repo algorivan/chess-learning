@@ -1,0 +1,16 @@
+{
+  "name": "Chess Atelier",
+  "short_name": "Chess Atelier",
+  "description": "Guided Chess Mastery & Smartboard Classroom Studio (EN / ID)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#143e34",
+  "theme_color": "#143e34",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23143e34'/%3E%3Ctext x='96' y='136' font-size='116' text-anchor='middle' fill='%23fcf3dc'%3E%E2%99%9E%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -4,10 +4,11 @@ import LearnHub from './LearnHub.vue'
 import MicroLessonPlayer from './MicroLessonPlayer.vue'
 import PuzzleSession from './PuzzleSession.vue'
 import TrainingLabs from './TrainingLabs.vue'
+import EndgameDrillLab from './labs/EndgameDrillLab.vue'
 import type { LabKind, MicroLesson, PuzzleItem } from '../core/types'
 
 const props = defineProps<{
-  launchLab?: { kind: LabKind; fen?: string; nonce: number } | null
+  launchLab?: { kind: LabKind; fen?: string; pgn?: string; nonce: number } | null
   homeNonce?: number
 }>()
 
@@ -19,7 +20,8 @@ type ViewState =
   | { name: 'hub' }
   | { name: 'lesson'; lesson: MicroLesson }
   | { name: 'puzzles'; puzzles: PuzzleItem[]; blindMode: boolean; startIndex: number }
-  | { name: 'lab'; kind: LabKind; fen?: string }
+  | { name: 'endgame' }
+  | { name: 'lab'; kind: LabKind; fen?: string; pgn?: string }
 
 const view = ref<ViewState>({ name: 'hub' })
 
@@ -27,10 +29,15 @@ watch(
   () => props.launchLab?.nonce,
   () => {
     if (props.launchLab) {
-      view.value = {
-        name: 'lab',
-        kind: props.launchLab.kind,
-        fen: props.launchLab.fen,
+      if (props.launchLab.kind === 'endgame') {
+        view.value = { name: 'endgame' }
+      } else {
+        view.value = {
+          name: 'lab',
+          kind: props.launchLab.kind,
+          fen: props.launchLab.fen,
+          pgn: props.launchLab.pgn,
+        }
       }
     }
   }
@@ -45,6 +52,18 @@ watch(
 
 function goHub() {
   view.value = { name: 'hub' }
+}
+
+function handleStartLab(kind: LabKind) {
+  if (kind === 'endgame') {
+    view.value = { name: 'endgame' }
+  } else {
+    view.value = { name: 'lab', kind }
+  }
+}
+
+function handleAnalyzePgn(pgn: string) {
+  view.value = { name: 'lab', kind: 'blunder', pgn }
 }
 </script>
 
@@ -61,7 +80,7 @@ function goHub() {
           startIndex: p.startIndex ?? 0,
         })
     "
-    @start-lab="(kind) => (view = { name: 'lab', kind })"
+    @start-lab="handleStartLab"
   />
 
   <MicroLessonPlayer
@@ -80,11 +99,19 @@ function goHub() {
     @open-studio="(fen) => emit('open-studio', fen)"
   />
 
+  <EndgameDrillLab
+    v-else-if="view.name === 'endgame'"
+    @back="goHub"
+    @open-studio="(fen) => emit('open-studio', fen)"
+  />
+
   <TrainingLabs
     v-else-if="view.name === 'lab'"
     :kind="view.kind"
     :initial-fen="view.fen"
+    :initial-pgn="view.pgn"
     @back="goHub"
     @open-studio="(fen) => emit('open-studio', fen)"
+    @analyze-pgn="handleAnalyzePgn"
   />
 </template>

@@ -8,21 +8,27 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
+  Search,
   Sparkles,
+  Undo2,
+  Users,
 } from 'lucide'
 import ChessBoard, { type BoardToolMode } from './ChessBoard.vue'
 import Icon from './Icon.vue'
 import {
+  classifyMoveDrop,
+  computeAccuracy,
   EngineCancelledError,
   evaluate,
   formatScore,
   stopEngine,
 } from '../core/engine'
+import { classroomStore } from '../core/classroom'
 import { lang, pick, t } from '../core/i18n'
 import { playMoveSound, playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
-import { SAMPLE_PGN } from '../data/curriculum'
-import type { ArrowMark, EngineEval, LabKind, PuzzleItem } from '../core/types'
+import { CURATED_GAMES, SAMPLE_PGN } from '../data/curriculum'
+import type { ArrowMark, EngineEval, LabKind, MoveBadge, PuzzleItem } from '../core/types'
 
 const PRESET_POSITIONS = [
   {
@@ -50,11 +56,13 @@ const PRESET_POSITIONS = [
 const props = defineProps<{
   kind: LabKind
   initialFen?: string
+  initialPgn?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'back'): void
   (e: 'open-studio', fen: string): void
+  (e: 'analyze-pgn', pgn: string): void
 }>()
 
 const CANDIDATE_COLORS = ['#137356', '#bc3836', '#2464ae']
@@ -64,6 +72,7 @@ const displayFen = ref(baseFen.value)
 const orientation = ref<'w' | 'b'>(new Chess(baseFen.value).turn())
 const lastMove = ref<{ from: string; to: string } | null>(null)
 const arrows = ref<ArrowMark[]>([])
+const moveBadge = ref<MoveBadge | null>(null)
 const evalScore = ref<number | null>(null)
 const busy = ref(false)
 const errorMsg = ref('')
@@ -97,10 +106,28 @@ const calcCursor = ref(0)
 const calcReport = ref<{ ply: number; san: string; best: string; drop: number }[]>([])
 
 // Play vs Stockfish / Partner state
+const BOT_LEVELS = [
+  { id: '400', label: 'Beginner (~400)', skill: 0, depth: 2 },
+  { id: '800', label: 'Casual (~800)', skill: 4, depth: 4 },
+  { id: '1200', label: 'Club (~1200)', skill: 10, depth: 6 },
+  { id: '1600', label: 'Strong (~1600)', skill: 15, depth: 10 },
+  { id: 'max', label: 'Stockfish Max', skill: 20, depth: 12 },
+]
 const playMode = ref<'both' | 'White' | 'Black'>('White')
-const playDepth = ref(6)
+const botLevelId = ref('800')
+const relayMode = ref(false)
 const playing = ref(false)
 const playMoves = ref<string[]>([])
+const playHistoryFens = ref<string[]>([])
+
+const activeBotLevel = computed(
+  () => BOT_LEVELS.find((b) => b.id === botLevelId.value) ?? BOT_LEVELS[1]
+)
+const activeRelayPair = computed(
+  () =>
+    classroomStore.state.pairs.find((p) => p.id === classroomStore.state.activePairId) ??
+    classroomStore.state.pairs[0]
+)
 
 // Guess the Move & Blunder Lab state
 interface BlunderPoint {
@@ -121,6 +148,8 @@ const guessEngineOut = ref<EngineEval | null>(null)
 const scanProgress = ref(0)
 const scanComplete = ref(false)
 const evalSeries = ref<number[]>([])
+const whiteAccuracy = ref<number | null>(null)
+const blackAccuracy = ref<number | null>(null)
 const blunders = ref<BlunderPoint[]>([])
 const blunderPointer = ref(0)
 const deckMessage = ref('')
@@ -179,6 +208,8 @@ function resetLab(newFen = baseFen.value) {
 
   playing.value = false
   playMoves.value = []
+  playHistoryFens.value = [newFen]
+  moveBadge.value = null
 
   guessPick.value = ''
   guessShown.value = false
@@ -187,11 +218,12 @@ function resetLab(newFen = baseFen.value) {
 }
 
 watch(
-  () => [props.kind, props.initialFen] as const,
-  ([kind, fen]) => {
+  () => [props.kind, props.initialFen, props.initialPgn] as const,
+  ([kind, fen, initPgn]) => {
     resetLab(fen || PRESET_POSITIONS[0].fen)
-    if ((kind === 'guess' || kind === 'blunder') && !records.value.length) {
-      loadPgnText(SAMPLE_PGN)
+    if (kind === 'guess' || kind === 'blunder') {
+      if (initPgn) loadPgnText(initPgn)
+      else if (!records.value.length) loadPgnText(SAMPLE_PGN)
     }
   },
   { immediate: true }
@@ -204,6 +236,7 @@ const labTitle = computed(() => {
     evaluate: 'labEvaluate',
     calculation: 'labCalculation',
     play: 'labPlay',
+    endgame: 'labEndgame',
     guess: 'labGuess',
     blunder: 'labBlunder',
   }
@@ -341,8 +374,11 @@ function handleBoardMove(payload: {
     }
     case 'play': {
       playMoves.value.push(m.san)
+      playHistoryFens.value.push(m.after)
       displayFen.value = m.after
       lastMove.value = { from: m.from, to: m.to }
+      arrows.value = []
+      if (relayMode.value) classroomStore.nextRelayPair()
       maybePlayComputer()
       break
     }
@@ -486,12 +522,55 @@ function checkCalculationWithEngine() {
 function startPlay() {
   playing.value = true
   playMoves.value = []
+  playHistoryFens.value = [baseFen.value]
   displayFen.value = baseFen.value
   lastMove.value = null
+  arrows.value = []
   if (playMode.value !== 'both') {
     orientation.value = playMode.value === 'Black' ? 'b' : 'w'
   }
   maybePlayComputer()
+}
+
+function takebackPlayMove() {
+  if (busy.value || playMoves.value.length === 0) return
+  playMoves.value.pop()
+  playHistoryFens.value.pop()
+  if (
+    playMode.value !== 'both' &&
+    playMoves.value.length > 0 &&
+    (new Chess(playHistoryFens.value[playHistoryFens.value.length - 1]).turn() === 'w' ? 'White' : 'Black') !==
+      playMode.value
+  ) {
+    playMoves.value.pop()
+    playHistoryFens.value.pop()
+  }
+  displayFen.value = playHistoryFens.value[playHistoryFens.value.length - 1] ?? baseFen.value
+  lastMove.value = null
+  arrows.value = []
+}
+
+function requestPlayCoachHint() {
+  runEngineTask(async () => {
+    const res = await evaluate(displayFen.value, 10, 600, 20)
+    evalScore.value = res.value
+    if (res.move) {
+      const m = new Chess(displayFen.value).move(res.move)
+      arrows.value = [{ from: m.from, to: m.to, color: '#137356' }]
+    }
+  })
+}
+
+function sendPlayedGameToBlunderLab() {
+  const g = new Chess(baseFen.value)
+  for (const san of playMoves.value) {
+    try {
+      g.move(san)
+    } catch {
+      break
+    }
+  }
+  emit('analyze-pgn', g.pgn())
 }
 
 function maybePlayComputer() {
@@ -502,12 +581,14 @@ function maybePlayComputer() {
   if (sideToMove === playMode.value) return
 
   runEngineTask(async () => {
-    const res = await evaluate(displayFen.value, playDepth.value, 900)
+    const bot = activeBotLevel.value
+    const res = await evaluate(displayFen.value, bot.depth, 900, bot.skill)
     evalScore.value = res.value
     if (res.move) {
       const nextGame = new Chess(displayFen.value)
       const m = nextGame.move(res.move)
       playMoves.value.push(m.san)
+      playHistoryFens.value.push(m.after)
       displayFen.value = m.after
       lastMove.value = { from: m.from, to: m.to }
       playMoveSound(m, progressStore.state.prefs.sound, nextGame)
@@ -556,6 +637,7 @@ function jumpToRecord(plyIdx: number) {
   orientation.value = rec.color
   lastMove.value = clamped > 0 ? { from: records.value[clamped - 1].from, to: records.value[clamped - 1].to } : null
   arrows.value = []
+  moveBadge.value = null
   guessPick.value = ''
   guessShown.value = false
   guessEngineOut.value = null
@@ -587,6 +669,8 @@ function scanPgnForBlunders() {
 
   runEngineTask(async () => {
     const scores: number[] = []
+    const whiteDrops: number[] = []
+    const blackDrops: number[] = []
     let prev = await evaluate(positions[0], 9, 220)
     scores.push(prev.value)
 
@@ -596,6 +680,8 @@ function scanPgnForBlunders() {
       scores.push(next.value)
       const move = records.value[i - 1]
       const gap = (prev.value - next.value) * (move.color === 'w' ? 1 : -1)
+      if (move.color === 'w') whiteDrops.push(Math.max(0, gap))
+      else blackDrops.push(Math.max(0, gap))
       if (gap >= 120 && prev.line[0] && prev.line[0] !== move.san) {
         found.push({
           plyIndex: i - 1,
@@ -614,6 +700,8 @@ function scanPgnForBlunders() {
 
     found.sort((a, b) => b.gap - a.gap)
     blunders.value = found
+    whiteAccuracy.value = computeAccuracy(whiteDrops)
+    blackAccuracy.value = computeAccuracy(blackDrops)
     scanComplete.value = true
     // Automatically jump to the biggest blunder so the user sees results immediately!
     if (found.length) {
@@ -629,6 +717,10 @@ function revealRecordedMove() {
   displayFen.value = rec.after
   lastMove.value = { from: rec.from, to: rec.to }
   if (activeBlunder.value) {
+    moveBadge.value = {
+      square: rec.to,
+      kind: classifyMoveDrop(activeBlunder.value.gap, false),
+    }
     try {
       const bestM = new Chess(rec.before).move(activeBlunder.value.bestSan)
       arrows.value = [{ from: bestM.from, to: bestM.to, color: '#137356' }]
@@ -709,6 +801,8 @@ const sparklinePoints = computed(() => {
       draw-color="#2464ae"
       :last-move="lastMove"
       :arrows="arrows"
+      :move-badge="moveBadge"
+      :show-captured="['play', 'blunder', 'guess'].includes(kind)"
       :show-legal="progressStore.state.prefs.showLegal"
       :blind-input="kind === 'calculation' && !calcRevealed"
       :eval-score="evalScore"
@@ -986,7 +1080,7 @@ const sparklinePoints = computed(() => {
           </template>
         </template>
 
-        <!-- 5. PLAY FROM HERE -->
+        <!-- 5. PLAY FROM HERE (Adaptive Coach Bot + 5-Pair Relay + Blunder Lab Loop) -->
         <template v-else-if="kind === 'play'">
           <template v-if="!playing">
             <div class="chip-group">
@@ -1000,17 +1094,62 @@ const sparklinePoints = computed(() => {
                 {{ opt === 'both' ? t('twoPlayers') : opt === 'White' ? t('whiteBetter') : t('blackBetter') }}
               </button>
             </div>
-            <select v-if="playMode !== 'both'" v-model="playDepth" class="select-input">
-              <option :value="2">Stockfish · Depth 2 (Casual)</option>
-              <option :value="6">Stockfish · Depth 6 (Club)</option>
-              <option :value="12">Stockfish · Depth 12 (Strong)</option>
+            <select v-if="playMode !== 'both'" v-model="botLevelId" class="select-input">
+              <option v-for="b in BOT_LEVELS" :key="b.id" :value="b.id">
+                {{ b.label }}
+              </option>
             </select>
+            <label class="checkbox-row">
+              <input v-model="relayMode" type="checkbox" />
+              <span><Icon :icon="Users" :size="15" /> {{ t('relayVsBot') }}</span>
+            </label>
             <button type="button" class="btn-primary" @click="startPlay">
               {{ t('startGame') }}
             </button>
           </template>
           <template v-else>
+            <div
+              v-if="relayMode"
+              class="relay-banner"
+              :style="{ borderColor: activeRelayPair.color }"
+            >
+              <span class="pair-dot" :style="{ background: activeRelayPair.color }">{{ activeRelayPair.label }}</span>
+              <strong>{{ activeRelayPair.studentA }} &amp; {{ activeRelayPair.studentB }}</strong>
+            </div>
+
             <div class="move-strip">{{ playMoves.slice(-14).join(' ') || t('noMovesYet') }}</div>
+
+            <div class="btn-row">
+              <button
+                type="button"
+                class="btn-secondary"
+                :disabled="busy || !playMoves.length"
+                @click="takebackPlayMove"
+              >
+                <Icon :icon="Undo2" :size="16" />
+                <span>{{ t('takeback') }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn-secondary"
+                :disabled="busy"
+                @click="requestPlayCoachHint"
+              >
+                <Icon :icon="Sparkles" :size="16" />
+                <span>{{ t('coachHint') }}</span>
+              </button>
+            </div>
+
+            <button
+              v-if="playMoves.length >= 2"
+              type="button"
+              class="btn-primary"
+              @click="sendPlayedGameToBlunderLab"
+            >
+              <Icon :icon="Search" :size="16" />
+              <span>{{ t('reviewInBlunderLab') }}</span>
+            </button>
+
             <div class="btn-row">
               <button type="button" class="btn-secondary" @click="resetLab()">
                 <Icon :icon="RotateCcw" :size="16" />
@@ -1033,6 +1172,16 @@ const sparklinePoints = computed(() => {
         <template v-else>
           <details class="pgn-drawer" :open="!records.length">
             <summary>{{ t('importPgn') }}</summary>
+            <select
+              class="select-input"
+              :aria-label="t('curatedGames')"
+              @change="loadPgnText(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="" disabled selected>{{ t('curatedGames') }}…</option>
+              <option v-for="cg in CURATED_GAMES" :key="cg.id" :value="cg.pgn">
+                {{ pick(cg.title) }} ({{ pick(cg.level) }})
+              </option>
+            </select>
             <input type="file" accept=".pgn,.txt" @change="handlePgnFile" />
             <textarea
               v-model="pgnInput"
@@ -1096,6 +1245,10 @@ const sparklinePoints = computed(() => {
               </svg>
 
               <template v-if="scanComplete">
+                <div v-if="whiteAccuracy !== null && blackAccuracy !== null" class="accuracy-strip">
+                  <span>{{ t('whiteBetter') }}: <strong>{{ whiteAccuracy }}%</strong></span>
+                  <span>{{ t('blackBetter') }}: <strong>{{ blackAccuracy }}%</strong></span>
+                </div>
                 <p v-if="!blunders.length" class="callout success">
                   {{ t('noBlunders') }}
                 </p>

@@ -137,6 +137,29 @@ describe('App dual-mode & bilingual EN/ID UI', () => {
     await nextTick()
     expect(wrapper.findAll('.tile').length).toBe(64)
     expect(wrapper.text()).toContain('Move history')
+    expect(wrapper.text()).toContain('5 Pairs')
+
+    // Open 5 Pairs classroom tab & verify 5-pair scoreboard renders
+    const classroomTab = wrapper.findAll('.studio-tab').find((b) => b.text().includes('5 Pairs'))
+    expect(classroomTab).toBeDefined()
+    await classroomTab!.trigger('click')
+    await nextTick()
+    expect(wrapper.text()).toContain('Set Up Boards!')
+    expect(wrapper.text()).toContain('5-Table Pairings')
+    expect(wrapper.findAll('.pair-row').length).toBe(5)
+
+    // Open Settings modal and toggle Dark Study mode
+    await wrapper.find('[aria-label="Settings"]').trigger('click')
+    await nextTick()
+    const darkBtn = wrapper.findAll('button').find((b) => b.text().includes('Dark Study'))
+    expect(darkBtn).toBeDefined()
+    await darkBtn!.trigger('click')
+    await nextTick()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    // Restore light theme for subsequent tests
+    const lightBtn = wrapper.findAll('button').find((b) => b.text().includes('Warm Paper'))
+    await lightBtn!.trigger('click')
+    await nextTick()
   })
 })
 

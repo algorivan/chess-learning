@@ -2,32 +2,41 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Chess, type Move, type Square } from 'chess.js'
 import {
+  ArrowLeftRight,
   Bookmark,
   Check,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Crosshair,
+  Dices,
   Eraser,
   Eye,
   EyeOff,
   FlipVertical2,
   GitFork,
   GraduationCap,
+  Maximize2,
+  Monitor,
   MousePointer2,
   MoveUpRight,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  Share2,
   SlidersHorizontal,
   SquareDashed,
   Trash2,
   Undo2,
 } from 'lucide'
 import ChessBoard, { type BoardToolMode } from './ChessBoard.vue'
+import ClassroomPanel from './studio/ClassroomPanel.vue'
+import RoundBoardModal from './studio/RoundBoardModal.vue'
 import Icon from './Icon.vue'
 import piecesImg from '../assets/pieces.json'
+import { classroomStore, encodeStudioShareHash } from '../core/classroom'
 import { t } from '../core/i18n'
 import { playMoveSound, playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
@@ -73,10 +82,15 @@ const hideMoves = ref(false)
 
 // Vision & Hide overlays
 type VisionMode = 'off' | 'w' | 'b' | 'attacked' | 'undefended' | 'king-w' | 'king-b'
-const panelTab = ref<'moves' | 'vision' | 'hide' | 'clock' | 'saved'>('moves')
+type StudioTab = 'moves' | 'classroom' | 'vision' | 'hide' | 'clock' | 'saved'
+const panelTab = ref<StudioTab>('moves')
 const visionMode = ref<VisionMode>('off')
 const hideSide = ref<'none' | 'w' | 'b' | 'all'>('none')
 const hiddenSquares = ref<string[]>([])
+
+// Hisense Smartboard Classroom state
+const votingPairId = ref<number | null>(null)
+const classroomModal = ref<null | 'freeze' | 'pairings'>(null)
 
 // Position Editor
 const editorOpen = ref(false)
@@ -241,13 +255,58 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
 }
 
 function handleDrawArrow(payload: { from: string; to: string }) {
+  const votePair = votingPairId.value
+    ? classroomStore.state.pairs.find((p) => p.id === votingPairId.value)
+    : null
+  const color = votePair ? votePair.color : drawColor.value
+  const label = votePair ? votePair.label : undefined
+
+  if (label) {
+    // Replace any previous arrow voted by this same pair so each pair has 1 clear vote!
+    arrows.value = arrows.value.filter((a) => a.label !== label)
+    arrows.value.push({ from: payload.from, to: payload.to, color, label })
+    playSound('pickup', progressStore.state.prefs.sound)
+    return
+  }
+
   const existing = arrows.value.findIndex((a) => a.from === payload.from && a.to === payload.to)
   if (existing >= 0) {
-    const sameColor = arrows.value[existing].color === drawColor.value
+    const sameColor = arrows.value[existing].color === color
     arrows.value.splice(existing, 1)
     if (sameColor) return
   }
-  arrows.value.push({ from: payload.from, to: payload.to, color: drawColor.value })
+  arrows.value.push({ from: payload.from, to: payload.to, color })
+}
+
+function toggleVotePair(pairId: number | null) {
+  votingPairId.value = pairId
+  if (pairId !== null) {
+    toolMode.value = 'arrow'
+    keepMarks.value = true
+  } else if (toolMode.value === 'arrow') {
+    toolMode.value = 'move'
+  }
+}
+
+async function copyShareLink() {
+  const hash = encodeStudioShareHash({
+    fen: currentEntry.value.fen,
+    orientation: orientation.value,
+  })
+  const fullUrl = `${window.location.origin}${window.location.pathname}${hash}`
+  try {
+    await navigator.clipboard.writeText(fullUrl)
+    emit('toast', t('linkCopied'))
+  } catch {
+    window.location.hash = hash
+    emit('toast', t('linkCopied'))
+  }
+}
+
+function quickPickFairPair() {
+  const chosen = classroomStore.pickFairPair()
+  playSound('solve', progressStore.state.prefs.sound)
+  emit('toast', `${chosen.label}: ${chosen.studentA} & ${chosen.studentB}`)
 }
 
 function handleToggleMark(square: string) {
@@ -453,25 +512,33 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
 })
 
-function selectPanelTab(tab: 'moves' | 'vision' | 'hide' | 'clock' | 'saved') {
+function selectPanelTab(tab: StudioTab) {
   panelTab.value = tab
   if (tab !== 'vision') visionMode.value = 'off'
   if (tab !== 'clock') pauseClock()
   if (tab !== 'hide' && toolMode.value === 'pick-hide') toolMode.value = 'move'
+  if (tab !== 'classroom') votingPairId.value = null
 }
 
 const pieceLookup = piecesImg as Record<string, string>
 </script>
 
 <template>
-  <div class="studio-layout" :class="{ wide }">
+  <div
+    class="studio-layout"
+    :class="{
+      wide,
+      mirrored: progressStore.state.prefs.mirrorStudio,
+      'smartboard-active': progressStore.state.prefs.smartboardMode,
+    }"
+  >
     <!-- Classroom Whiteboard Tool Rail -->
     <aside class="tool-rail" aria-label="Board tools">
       <button
         type="button"
         :class="['tool-btn', { active: toolMode === 'move' && !editorOpen }]"
         :disabled="editorOpen"
-        @click="toolMode = 'move'"
+        @click="toolMode = 'move'; votingPairId = null"
       >
         <Icon :icon="MousePointer2" :size="20" />
         <span>{{ t('toolMove') }}</span>
@@ -489,16 +556,25 @@ const pieceLookup = piecesImg as Record<string, string>
         type="button"
         :class="['tool-btn', { active: toolMode === 'mark' }]"
         :disabled="editorOpen"
-        @click="toolMode = 'mark'"
+        @click="toolMode = 'mark'; votingPairId = null"
       >
         <Icon :icon="SquareDashed" :size="20" />
         <span>{{ t('toolMark') }}</span>
       </button>
       <button
         type="button"
+        :class="['tool-btn', { active: toolMode === 'spotlight' }]"
+        :disabled="editorOpen"
+        @click="toolMode = 'spotlight'; votingPairId = null"
+      >
+        <Icon :icon="Crosshair" :size="20" />
+        <span>{{ t('toolSpotlight') }}</span>
+      </button>
+      <button
+        type="button"
         :class="['tool-btn', { active: toolMode === 'erase' }]"
         :disabled="editorOpen"
-        @click="toolMode = 'erase'"
+        @click="toolMode = 'erase'; votingPairId = null"
       >
         <Icon :icon="Eraser" :size="20" />
         <span>{{ t('toolErase') }}</span>
@@ -511,6 +587,14 @@ const pieceLookup = piecesImg as Record<string, string>
       >
         <Icon :icon="FlipVertical2" :size="20" />
         <span>{{ t('toolFlip') }}</span>
+      </button>
+      <button
+        type="button"
+        :class="['tool-btn', { active: progressStore.state.prefs.smartboardMode }]"
+        @click="progressStore.state.prefs.smartboardMode = !progressStore.state.prefs.smartboardMode"
+      >
+        <Icon :icon="Monitor" :size="20" />
+        <span>{{ t('smartboardMode') }}</span>
       </button>
       <button
         type="button"
@@ -548,6 +632,8 @@ const pieceLookup = piecesImg as Record<string, string>
       :hidden-squares="hiddenSquares"
       :hide-all-side="hideSide"
       :hide-marks="hideMarks"
+      :show-captured="true"
+      :smartboard="progressStore.state.prefs.smartboardMode"
       :show-legal="progressStore.state.prefs.showLegal"
       :editor-pieces="editorOpen ? editorPieces : null"
       @move="handleMove"
@@ -654,6 +740,24 @@ const pieceLookup = piecesImg as Record<string, string>
           <button
             type="button"
             class="ghost-btn compact push-right"
+            :title="t('swapLayout')"
+            :aria-label="t('swapLayout')"
+            @click="progressStore.state.prefs.mirrorStudio = !progressStore.state.prefs.mirrorStudio"
+          >
+            <Icon :icon="ArrowLeftRight" :size="17" />
+          </button>
+          <button
+            type="button"
+            class="ghost-btn compact"
+            :title="t('shareLink')"
+            :aria-label="t('shareLink')"
+            @click="copyShareLink"
+          >
+            <Icon :icon="Share2" :size="17" />
+          </button>
+          <button
+            type="button"
+            class="ghost-btn compact"
             :title="t('savePosition')"
             :aria-label="t('savePosition')"
             @click="panelTab = 'saved'; showSaveForm = true"
@@ -668,7 +772,7 @@ const pieceLookup = piecesImg as Record<string, string>
 
         <div class="studio-tabs" role="tablist">
           <button
-            v-for="tab in (['moves', 'vision', 'hide', 'clock', 'saved'] as const)"
+            v-for="tab in (['moves', 'classroom', 'vision', 'hide', 'clock', 'saved'] as const)"
             :key="tab"
             type="button"
             role="tab"
@@ -679,13 +783,15 @@ const pieceLookup = piecesImg as Record<string, string>
             {{
               tab === 'moves'
                 ? t('tabMoves')
-                : tab === 'vision'
-                  ? t('tabVision')
-                  : tab === 'hide'
-                    ? t('tabHide')
-                    : tab === 'clock'
-                      ? t('tabClock')
-                      : t('tabSaved')
+                : tab === 'classroom'
+                  ? t('classroomMode')
+                  : tab === 'vision'
+                    ? t('tabVision')
+                    : tab === 'hide'
+                      ? t('tabHide')
+                      : tab === 'clock'
+                        ? t('tabClock')
+                        : t('tabSaved')
             }}
           </button>
         </div>
@@ -786,6 +892,17 @@ const pieceLookup = piecesImg as Record<string, string>
               <span>{{ t('trainFromHere') }}</span>
             </button>
           </template>
+
+          <!-- CLASSROOM 5-PAIR TAB -->
+          <ClassroomPanel
+            v-else-if="panelTab === 'classroom'"
+            :voting-pair-id="votingPairId"
+            @toggle-vote-pair="toggleVotePair"
+            @open-freeze="classroomModal = 'freeze'"
+            @open-pairings="classroomModal = 'pairings'"
+            @flash-hide="(h) => (hideSide = h ? 'all' : 'none')"
+            @toast="(m) => emit('toast', m)"
+          />
 
           <!-- VISION TAB -->
           <template v-else-if="panelTab === 'vision'">
@@ -940,5 +1057,52 @@ const pieceLookup = piecesImg as Record<string, string>
         </div>
       </template>
     </aside>
+
+    <!-- Lower-Reach Smartboard Bottom Bar (for tall Hisense screens & shorter students!) -->
+    <div v-if="progressStore.state.prefs.smartboardMode" class="smartboard-dock">
+      <button type="button" class="dock-btn" @click="goTo(cursor - 1)" :disabled="cursor === 0">
+        <Icon :icon="ChevronLeft" :size="20" />
+        <span>{{ t('prevItem') }}</span>
+      </button>
+      <button
+        type="button"
+        class="dock-btn"
+        @click="goTo(cursor + 1)"
+        :disabled="cursor === history.length - 1"
+      >
+        <span>{{ t('nextItem') }}</span>
+        <Icon :icon="ChevronRight" :size="20" />
+      </button>
+      <button type="button" class="dock-btn" @click="quickPickFairPair">
+        <Icon :icon="Dices" :size="20" />
+        <span>{{ t('pickFairPair') }}</span>
+      </button>
+      <button type="button" class="dock-btn accent" @click="classroomModal = 'freeze'">
+        <Icon :icon="Maximize2" :size="20" />
+        <span>{{ t('setupFreeze') }}</span>
+      </button>
+      <button
+        type="button"
+        class="dock-btn"
+        @click="progressStore.state.prefs.mirrorStudio = !progressStore.state.prefs.mirrorStudio"
+      >
+        <Icon :icon="ArrowLeftRight" :size="20" />
+        <span>{{ t('swapLayout') }}</span>
+      </button>
+      <button type="button" class="dock-btn" @click="clearMarks">
+        <Icon :icon="Eraser" :size="20" />
+        <span>{{ t('clear') }}</span>
+      </button>
+    </div>
+
+    <RoundBoardModal
+      v-if="classroomModal"
+      :mode="classroomModal"
+      :fen="currentEntry.fen"
+      :orientation="orientation"
+      :arrows="arrows"
+      :circles="circles"
+      @close="classroomModal = null"
+    />
   </div>
 </template>

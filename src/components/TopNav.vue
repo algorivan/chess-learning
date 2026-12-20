@@ -8,6 +8,7 @@ import {
   Minimize,
   PanelRightClose,
   PanelRightOpen,
+  Settings,
 } from 'lucide'
 import Icon from './Icon.vue'
 import pieces from '../assets/pieces.json'
@@ -26,6 +27,7 @@ const emit = defineEmits<{
   (e: 'update:mode', mode: AppMode): void
   (e: 'toggle-fullscreen'): void
   (e: 'toggle-wide'): void
+  (e: 'open-settings'): void
   (e: 'go-home'): void
 }>()
 
@@ -94,6 +96,16 @@ function toggleSound() {
         @click="toggleSound"
       >
         <Icon :icon="progressStore.state.prefs.sound ? Volume2 : VolumeX" :size="18" />
+      </button>
+
+      <button
+        type="button"
+        class="icon-btn"
+        :aria-label="t('settings')"
+        :title="t('settings')"
+        @click="emit('open-settings')"
+      >
+        <Icon :icon="Settings" :size="18" />
       </button>
 
       <button

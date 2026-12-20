@@ -2,13 +2,21 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Chess, type Square } from 'chess.js'
 import piecesImg from '../assets/pieces.json'
+import CapturedBar from './CapturedBar.vue'
 import { evalToWhitePercent, formatCompactScore } from '../core/engine'
 import { t } from '../core/i18n'
 import { playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
-import type { ArrowMark, CircleMark } from '../core/types'
+import type { ArrowMark, BoardTheme, CircleMark, MoveBadge, MoveBadgeKind } from '../core/types'
 
-export type BoardToolMode = 'move' | 'arrow' | 'mark' | 'erase' | 'pick-hide' | 'editor'
+export type BoardToolMode =
+  | 'move'
+  | 'arrow'
+  | 'mark'
+  | 'erase'
+  | 'pick-hide'
+  | 'spotlight'
+  | 'editor'
 
 const props = withDefaults(
   defineProps<{
@@ -31,6 +39,10 @@ const props = withDefaults(
     blindInput?: boolean
     evalScore?: number | null
     showEvalBar?: boolean
+    showCaptured?: boolean
+    moveBadge?: MoveBadge | null
+    boardTheme?: BoardTheme
+    smartboard?: boolean
     editorPieces?: Record<string, string> | null
     announcement?: string
   }>(),
@@ -51,6 +63,10 @@ const props = withDefaults(
     blindInput: false,
     evalScore: null,
     showEvalBar: false,
+    showCaptured: false,
+    moveBadge: null,
+    boardTheme: undefined,
+    smartboard: false,
     editorPieces: null,
     announcement: '',
   }
@@ -110,7 +126,88 @@ const displayPieces = computed<Record<string, string>>(() => {
 
 const selectedSquare = ref<string>('')
 const holdingSquare = ref<string>('')
+const spotlightSquare = ref<string>('')
 const shakeSquare = ref<string>('')
+
+const resolvedBoardTheme = computed<BoardTheme>(
+  () => props.boardTheme ?? progressStore.state.prefs.boardTheme ?? 'walnut'
+)
+
+const BADGE_GLYPH: Record<MoveBadgeKind, string> = {
+  brilliant: '!!',
+  best: '★',
+  good: '✓',
+  inaccuracy: '?!',
+  mistake: '?',
+  blunder: '??',
+}
+
+/** Computes all geometrically controlled rays/jumps for the Spotlight piece tool! */
+const spotlightTargets = computed<string[]>(() => {
+  if (props.toolMode !== 'spotlight' || !spotlightSquare.value) return []
+  const sq = spotlightSquare.value as Square
+  const piece = displayGame.value.get(sq)
+  if (!piece) return []
+  const file = sq.charCodeAt(0) - 97
+  const rank = Number(sq[1]) - 1
+  const out: string[] = []
+  const toSq = (f: number, r: number) =>
+    f >= 0 && f < 8 && r >= 0 && r < 8 ? (`${'abcdefgh'[f]}${r + 1}` as Square) : null
+
+  const castRay = (df: number, dr: number) => {
+    let f = file + df
+    let r = rank + dr
+    while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+      const target = toSq(f, r)!
+      out.push(target)
+      if (displayGame.value.get(target)) break
+      f += df
+      r += dr
+    }
+  }
+
+  switch (piece.type) {
+    case 'p': {
+      const dir = piece.color === 'w' ? 1 : -1
+      for (const df of [-1, 1]) {
+        const s = toSq(file + df, rank + dir)
+        if (s) out.push(s)
+      }
+      break
+    }
+    case 'n':
+      for (const [df, dr] of [
+        [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+        [1, -2], [1, 2], [2, -1], [2, 1],
+      ]) {
+        const s = toSq(file + df, rank + dr)
+        if (s) out.push(s)
+      }
+      break
+    case 'b':
+      for (const [df, dr] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) castRay(df, dr)
+      break
+    case 'r':
+      for (const [df, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) castRay(df, dr)
+      break
+    case 'q':
+      for (const [df, dr] of [
+        [-1, -1], [-1, 1], [1, -1], [1, 1],
+        [-1, 0], [1, 0], [0, -1], [0, 1],
+      ]) castRay(df, dr)
+      break
+    case 'k':
+      for (const df of [-1, 0, 1]) {
+        for (const dr of [-1, 0, 1]) {
+          if (!df && !dr) continue
+          const s = toSq(file + df, rank + dr)
+          if (s) out.push(s)
+        }
+      }
+      break
+  }
+  return out
+})
 const keyboardCursor = ref<number>(28) // e4 default
 const pendingPromotion = ref<{ from: string; to: string; color: 'w' | 'b' } | null>(null)
 const boardEl = ref<HTMLElement | null>(null)
@@ -246,6 +343,7 @@ watch(
   () => {
     selectedSquare.value = ''
     holdingSquare.value = ''
+    if (props.toolMode !== 'spotlight') spotlightSquare.value = ''
     pendingPromotion.value = null
     drag.value = null
     clearHoldTimer()
@@ -325,7 +423,9 @@ const renderedArrows = computed(() => {
       const [x2, y2] = squareCenter(a.to)
       const len = Math.hypot(x2 - x1, y2 - y1)
       const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
-      return { ...a, x1, y1, len, angle }
+      const lx = x1 + (x2 - x1) * 0.62
+      const ly = y1 + (y2 - y1) * 0.62
+      return { ...a, x1, y1, len, angle, lx, ly }
     })
 })
 
@@ -482,6 +582,11 @@ function onPointerUp(e: PointerEvent) {
     emit('editor-action', { from, to })
     return
   }
+  if (props.toolMode === 'spotlight') {
+    spotlightSquare.value = spotlightSquare.value === to ? '' : to
+    playSound('pickup', progressStore.state.prefs.sound)
+    return
+  }
   if (props.toolMode === 'pick-hide') {
     emit('toggle-hide', to)
     return
@@ -589,7 +694,13 @@ const pieceLookup = piecesImg as Record<string, string>
 </script>
 
 <template>
-  <div class="board-stage" :class="{ 'has-eval': showEvalBar }">
+  <div
+    class="board-stage"
+    :class="[
+      `theme-${resolvedBoardTheme}`,
+      { 'has-eval': showEvalBar, 'smartboard-board': smartboard },
+    ]"
+  >
     <!-- Optional Vertical Evaluation Bar -->
     <div
       v-if="showEvalBar"
@@ -611,7 +722,14 @@ const pieceLookup = piecesImg as Record<string, string>
       </span>
     </div>
 
-    <div class="board-frame">
+    <div class="board-column">
+      <CapturedBar
+        v-if="showCaptured && toolMode !== 'editor'"
+        :fen="fen"
+        :side="orientation === 'w' ? 'b' : 'w'"
+      />
+
+      <div class="board-frame">
       <div
         ref="boardEl"
         class="chess-board"
@@ -639,8 +757,9 @@ const pieceLookup = piecesImg as Record<string, string>
                 toolMode !== 'editor' &&
                 lastMove &&
                 (lastMove.from === sq || lastMove.to === sq),
-              selected: activeOriginSquare === sq,
+              selected: activeOriginSquare === sq || spotlightSquare === sq,
               reachable: legalTargets.includes(sq),
+              'spotlight-hit': spotlightTargets.includes(sq),
               'drop-valid':
                 isFloatingPiece &&
                 drag?.currentSquare === sq &&
@@ -691,6 +810,13 @@ const pieceLookup = piecesImg as Record<string, string>
           <div v-if="threats[sq]" :class="['threat-zone', threats[sq]]" />
           <div v-if="sq === hintSquare" class="hint-ring" />
           <div
+            v-if="moveBadge && moveBadge.square === sq"
+            :class="['move-badge', moveBadge.kind]"
+            aria-hidden="true"
+          >
+            {{ BADGE_GLYPH[moveBadge.kind] }}
+          </div>
+          <div
             v-if="legalTargets.includes(sq)"
             :class="displayPieces[sq] ? 'legal-capture' : 'legal-dot'"
           />
@@ -735,6 +861,23 @@ const pieceLookup = piecesImg as Record<string, string>
                 :points="`${Math.max(0.1, a.len - 0.38)},-0.2 ${a.len},0 ${Math.max(0.1, a.len - 0.38)},0.2`"
               />
             </g>
+          </g>
+          <g
+            v-for="(a, i) in renderedArrows.filter((x) => x.label)"
+            :key="`lbl-${i}-${a.from}-${a.to}`"
+          >
+            <circle :cx="a.lx" :cy="a.ly" r="0.25" :fill="a.color" stroke="#fffcf4" stroke-width="0.045" />
+            <text
+              :x="a.lx"
+              :y="a.ly + 0.08"
+              text-anchor="middle"
+              fill="#fff"
+              font-size="0.24"
+              font-weight="700"
+              font-family="DM Sans, sans-serif"
+            >
+              {{ a.label }}
+            </text>
           </g>
         </svg>
 
@@ -784,6 +927,13 @@ const pieceLookup = piecesImg as Record<string, string>
       </div>
 
       <slot name="footer" />
+      </div>
+
+      <CapturedBar
+        v-if="showCaptured && toolMode !== 'editor'"
+        :fen="fen"
+        :side="orientation"
+      />
     </div>
 
     <!-- Screen-reader live region -->

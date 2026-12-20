@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { EngineEval, Lang } from './types'
+import type { EngineEval, Lang, MoveBadgeKind } from './types'
 
 export class EngineCancelledError extends Error {
   constructor() {
@@ -121,6 +121,31 @@ export function evalToWhitePercent(value: number): number {
   const clamped = Math.max(-1500, Math.min(1500, value))
   const prob = 1 / (1 + Math.exp(-clamped / 240))
   return Math.round(Math.max(4, Math.min(96, prob * 100)))
+}
+
+/**
+ * Classify move quality from centipawn loss (from the moving player's perspective).
+ */
+export function classifyMoveDrop(dropCp: number, isBestMove = false): MoveBadgeKind {
+  if (isBestMove || dropCp <= 15) return 'best'
+  if (dropCp <= 55) return 'good'
+  if (dropCp <= 125) return 'inaccuracy'
+  if (dropCp <= 240) return 'mistake'
+  return 'blunder'
+}
+
+/**
+ * Compute an intuitive 0..100 accuracy score from per-move centipawn drops.
+ */
+export function computeAccuracy(dropsCp: number[]): number {
+  if (!dropsCp.length) return 100
+  const avg =
+    dropsCp.reduce((sum, raw) => {
+      const clamped = Math.max(0, Math.min(600, raw))
+      // Exponential decay: 0 drop = 100%, 100cp drop ≈ 74%, 250cp drop ≈ 47%
+      return sum + 100 * Math.exp(-clamped / 330)
+    }, 0) / dropsCp.length
+  return Math.round(Math.max(0, Math.min(100, avg)))
 }
 
 function resolveEngineUrl(): string {
@@ -271,7 +296,8 @@ function waitForReady(w: Worker, timeoutMs = 4000): Promise<void> {
 export async function evaluate(
   fen: string,
   depth = 12,
-  movetime = 900
+  movetime = 900,
+  skillLevel = 20
 ): Promise<EngineEval> {
   const game = new Chess(fen)
   if (game.isGameOver()) {
@@ -328,6 +354,8 @@ export async function evaluate(
       },
     }
 
+    const clampedSkill = Math.max(0, Math.min(20, Math.round(skillLevel)))
+    w.postMessage(`setoption name Skill Level value ${clampedSkill}`)
     w.postMessage(`position fen ${fen}`)
     w.postMessage(`go depth ${depth} movetime ${movetime}`)
   })

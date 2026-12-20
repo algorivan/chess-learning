@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import {
+  classifyMoveDrop,
+  computeAccuracy,
   evalToWhitePercent,
   formatScore,
   parseEngineOutput,
 } from '../src/core/engine'
+import {
+  createClassroomStore,
+  decodeStudioShareHash,
+  encodeStudioShareHash,
+  generateBergerRound,
+} from '../src/core/classroom'
 import {
   computeNextSrsCard,
   createProgressStore,
@@ -13,12 +21,12 @@ import {
 import { checkPuzzleMove } from '../src/core/validator'
 import { t } from '../src/core/i18n'
 import { pickMoveSoundEffect } from '../src/core/sound'
-import { MICRO_LESSONS } from '../src/data/curriculum'
+import { CURATED_GAMES, MICRO_LESSONS, PLAYABLE_ENDGAMES } from '../src/data/curriculum'
 import { PUZZLES } from '../src/data/puzzles'
 
 describe('Puzzle bank integrity & validator', () => {
-  it('validates all 46 puzzles cleanly from start to finish', () => {
-    expect(PUZZLES.length).toBe(46)
+  it('validates all 61 puzzles cleanly from start to finish', () => {
+    expect(PUZZLES.length).toBeGreaterThanOrEqual(61)
     for (const puzzle of PUZZLES) {
       let fen = puzzle.fen
       const g = new Chess(fen)
@@ -50,7 +58,7 @@ describe('Puzzle bank integrity & validator', () => {
 
 describe('Curriculum micro-lessons integrity', () => {
   it('every lesson step, accepted move, reply, and trap is legal', () => {
-    expect(MICRO_LESSONS.length).toBeGreaterThanOrEqual(6)
+    expect(MICRO_LESSONS.length).toBeGreaterThanOrEqual(10)
     for (const lesson of MICRO_LESSONS) {
       for (const step of lesson.steps) {
         for (const acc of step.accepted) {
@@ -69,6 +77,64 @@ describe('Curriculum micro-lessons integrity', () => {
         }
       }
     }
+  })
+
+  it('every playable endgame FEN and curated PGN game loads cleanly', () => {
+    expect(PLAYABLE_ENDGAMES.length).toBe(6)
+    for (const eg of PLAYABLE_ENDGAMES) {
+      const g = new Chess(eg.fen)
+      expect(g.isGameOver(), `${eg.id} should not start finished`).toBe(false)
+    }
+    expect(CURATED_GAMES.length).toBe(4)
+    for (const cg of CURATED_GAMES) {
+      const g = new Chess()
+      g.loadPgn(cg.pgn)
+      expect(g.history().length, `${cg.id} PGN moves`).toBeGreaterThan(10)
+    }
+  })
+})
+
+describe('Hisense Smartboard 5-pair classroom engine & move accuracy', () => {
+  it('generates valid 10-player / 5-table Berger Round-Robin pairings with no repeats across 9 rounds', () => {
+    const players = Array.from({ length: 10 }, (_, i) => `S${i + 1}`)
+    const seenPairs = new Set<string>()
+    for (let r = 1; r <= 9; r++) {
+      const tables = generateBergerRound(players, r)
+      expect(tables).toHaveLength(5)
+      const inRound = new Set<string>()
+      for (const tbl of tables) {
+        inRound.add(tbl.white)
+        inRound.add(tbl.black)
+        const key = [tbl.white, tbl.black].sort().join('-')
+        expect(seenPairs.has(key), `Duplicate matchup ${key} in round ${r}`).toBe(false)
+        seenPairs.add(key)
+      }
+      expect(inRound.size).toBe(10)
+    }
+  })
+
+  it('rotates fairly across all 5 pairs and round-trips classroom share URLs', () => {
+    const cs = createClassroomStore()
+    cs.resetScores()
+    const picked = new Set<number>()
+    for (let i = 0; i < 5; i++) picked.add(cs.pickFairPair().id)
+    expect(picked.size).toBe(5)
+
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
+    const hash = encodeStudioShareHash({ fen, orientation: 'b' })
+    const decoded = decodeStudioShareHash(hash)
+    expect(decoded?.fen).toBe(fen)
+    expect(decoded?.orientation).toBe('b')
+  })
+
+  it('classifies move drops and computes accuracy % cleanly', () => {
+    expect(classifyMoveDrop(5)).toBe('best')
+    expect(classifyMoveDrop(40)).toBe('good')
+    expect(classifyMoveDrop(100)).toBe('inaccuracy')
+    expect(classifyMoveDrop(180)).toBe('mistake')
+    expect(classifyMoveDrop(350)).toBe('blunder')
+    expect(computeAccuracy([0, 10, 5])).toBeGreaterThan(95)
+    expect(computeAccuracy([300, 350, 400])).toBeLessThan(40)
   })
 })
 
