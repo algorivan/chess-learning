@@ -1,21 +1,37 @@
-# Chess Atelier
+# Chess Atelier 2.0
 
-[Open the public teaching board](https://chess-atelier-kelas.ervanadia-stay.chatgpt.site)
+[Open Chess Atelier](https://algorivan.me/chess-learning/)
 
-Chess Atelier 1.2 is a touch-first Vue teaching board. Tap a piece and its destination or drag it. Select Train to practice at the current position. Exit restores the class board. The teacher chooses when to reveal analysis.
+**Chess Atelier 2.0** is a bilingual (**EN / ID**), touch- and keyboard-accessible chess learning platform and classroom whiteboard powered by local **Stockfish 17.1 Lite (WASM)**.
 
-- Compare three candidates, predict a threat, or judge the position before revealing Stockfish.
-- Play both sides or against Stockfish. Enter a hidden line in Calculation and replay it.
-- Guess the move and Blunder Lab use the current line or one imported PGN game. Files are read locally. Saved positions use local browser storage.
-- Quick scans flag estimated evaluation drops of 1.2 pawns or more. Positive scores favor White. Short searches and hypothetical passes are teaching aids, not proofs.
+## What’s New in 2.0
+
+- **Dual Mode (`Learn` & `Studio`)**:
+  - **Learn Mode (Guided Mastery Loop)**: *Sense → Plan → Execute → Reflect → Retain* with a 5-Tier interactive curriculum, spoiler-free **Blind Pattern Review** (SM-2 spaced repetition in `localStorage`), 3-tier graduated hints, Stockfish wrong-move refutations, and post-solve motif overlays.
+  - **Studio Mode (Classroom Whiteboard)**: Full tactile teaching board with arrows, square marks, threat vision (White/Black control, Attacked, Undefended, White/Black king danger), Hide & Reveal, Position Editor, Chess Clock, Variations, and Saved Positions.
+- **Upgraded Engine & Training Labs**:
+  - Persistent warm Stockfish UCI worker with proper `uci`/`isready` handshake and safe cancellation.
+  - **Blunder Lab (PGN)** with SVG evaluation sparkline, severity badges, fixed mistake-to-mistake stepper, and 1-click **Save to Review Deck**.
+  - **Find the Threat** preserves your blue prediction arrow alongside Stockfish's red threat arrow.
+  - **Blind Calculation** with fixed promotion color and post-reveal engine refutation check.
+- **Bilingual EN / ID**: Instant language switcher in the header with full UI, curriculum, puzzle hints, and explanations in both English and Bahasa Indonesia.
 
 ## Development
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Use `npm run build` and `npm test` for the production build and classroom checks. Deploy the entire dist directory over HTTPS. Serve engine.wasm as application/wasm and allow same-origin workers. Opening index.html directly from disk does not support engine analysis.
+```bash
+npm install
+npm run dev        # Start Vite dev server (auto-copies Stockfish assets into public/)
+npm run typecheck  # Strict TypeScript + Vue template check
+npm test           # Run Vitest unit & regression suite
+npm run build      # Production build to dist/
+```
+
+Deploy the entire `dist/` directory over HTTPS (serving `engine.wasm` as `application/wasm`).
 
 ## Credits
 
-- Board rules: chess.js (BSD-2-Clause).
-- Chess pieces: Cburnett via python-chess, recolored, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Adapted SVG artwork in pieces.json remains under this license.
-- Stockfish.js 17.1.0 by the Stockfish team and Chess.com, GPLv3. The build copies the unmodified single-threaded Lite JS, WASM and license from the pinned npm package. [Engine source and build instructions](https://github.com/nmrugg/stockfish.js) and [release package](https://www.npmjs.com/package/stockfish/v/17.1.0).
-- Intermediate positions 409–416 from Martin Bennedik’s Intermediate Chess Puzzles sample. Endgame positions from [Turkeyeng on Lichess](https://lichess.org/study/ku2td8E8).
+- Board rules: `chess.js` (BSD-2-Clause).
+- Chess pieces: Cburnett via `python-chess`, recolored, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- Engine: `stockfish.js` 17.1.0 (GPLv3), copied unmodified from the pinned npm package. [Source](https://github.com/nmrugg/stockfish.js).
+- Intermediate positions 409–416: Martin Bennedik’s *Intermediate Chess Puzzles* sample.
+- Endgame positions: [Turkeyeng on Lichess](https://lichess.org/study/ku2td8E8).

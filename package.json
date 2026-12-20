@@ -1,36 +1,36 @@
 {
   "name": "chess-atelier",
-  "version": "1.2.0",
-  "description": "",
-  "main": "index.js",
+  "version": "2.0.0",
+  "description": "Chess Atelier — Guided Mastery & Classroom Chess Studio",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "build": "vite build",
+    "predev": "node prepare.cjs",
     "dev": "vite",
-    "test": "node qa.cjs",
     "prebuild": "node prepare.cjs",
-    "predev": "node prepare.cjs"
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/dm-sans": "^5.3.1",
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.12",
-    "@vitejs/plugin-vue": "^6.1.2",
     "chess.js": "^1.4.0",
     "lucide": "^1.94.0",
-    "pinia": "^4.1.1",
     "stockfish": "17.1.0",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.4",
-    "vite-plugin-singlefile": "^2.3.4",
     "vue": "^3.5.48"
   },
   "devDependencies": {
-    "jsdom": "^31.3.0"
+    "@types/node": "^22.0.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.3"
   }
 }

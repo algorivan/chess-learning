@@ -1,3 +1,12 @@
+import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import {viteSingleFile} from 'vite-plugin-singlefile'
-export default {plugins:[vue(),viteSingleFile()]}
+
+export default defineConfig({
+  base: './',
+  plugins: [vue()],
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    include: ['tests/**/*.test.ts'],
+  },
+})
