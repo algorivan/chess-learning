@@ -12,6 +12,7 @@ import {
 } from '../src/core/srs'
 import { checkPuzzleMove } from '../src/core/validator'
 import { t } from '../src/core/i18n'
+import { pickMoveSoundEffect } from '../src/core/sound'
 import { MICRO_LESSONS } from '../src/data/curriculum'
 import { PUZZLES } from '../src/data/puzzles'
 
@@ -168,5 +169,20 @@ describe('SRS scheduling & legacy migration', () => {
     expect(t('modeLearn', 'en')).toBe('Learn')
     expect(t('modeLearn', 'id')).toBe('Belajar')
     expect(t('modeStudio', 'id')).toBe('Studio Kelas')
+  })
+
+  it('selects the right sound effect for checkmate, draw, promote, check, castle, capture, and move', () => {
+    expect(pickMoveSoundEffect({ san: 'Qh7#' })).toBe('checkmate')
+    expect(
+      pickMoveSoundEffect(
+        { san: 'Qg6' },
+        { isCheckmate: () => false, isStalemate: () => true, isDraw: () => true, isCheck: () => false }
+      )
+    ).toBe('draw')
+    expect(pickMoveSoundEffect({ san: 'e8=Q', promotion: 'q' })).toBe('promote')
+    expect(pickMoveSoundEffect({ san: 'Bb5+' })).toBe('check')
+    expect(pickMoveSoundEffect({ san: 'O-O', flags: 'k' })).toBe('castle')
+    expect(pickMoveSoundEffect({ san: 'Nxe5', captured: 'p' })).toBe('capture')
+    expect(pickMoveSoundEffect({ san: 'e4' })).toBe('move')
   })
 })

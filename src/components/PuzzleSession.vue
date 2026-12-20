@@ -17,7 +17,7 @@ import ChessBoard from './ChessBoard.vue'
 import Icon from './Icon.vue'
 import { stopEngine } from '../core/engine'
 import { pick, t } from '../core/i18n'
-import { playSound } from '../core/sound'
+import { playMoveSound, playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
 import { checkPuzzleMove, findRefutation } from '../core/validator'
 import { MOTIF_LABELS } from '../data/puzzles'
@@ -148,11 +148,11 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
 
   if (res.solved) {
     plyIndex.value = puzzle.value.line.length
-    finishSolved()
+    finishSolved(afterUser.isCheckmate())
     return
   }
 
-  playSound(userMove.captured ? 'capture' : userMove.san.includes('+') ? 'check' : 'move', progressStore.state.prefs.sound)
+  playMoveSound(userMove, progressStore.state.prefs.sound, afterUser)
 
   // Step 2: play opponent reply smoothly
   if (res.reply) {
@@ -161,12 +161,12 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
     setTimeout(() => {
       currentFen.value = res.nextFen
       lastMove.value = { from: reply.from, to: reply.to }
-      playSound(reply.captured ? 'capture' : 'move', progressStore.state.prefs.sound)
+      playMoveSound(reply, progressStore.state.prefs.sound, new Chess(res.nextFen))
     }, 360)
   }
 }
 
-function finishSolved() {
+function finishSolved(isMate = false) {
   solved.value = true
   const outcome =
     revealed.value
@@ -179,7 +179,7 @@ function finishSolved() {
   feedbackText.value = outcome === 'clean' ? t('solvedClean') : t('solvedAssisted')
   arrows.value = [...(puzzle.value.postArrows ?? [])]
   circles.value = [...(puzzle.value.postCircles ?? [])]
-  playSound('solve', progressStore.state.prefs.sound)
+  playSound(isMate ? 'checkmate' : 'solve', progressStore.state.prefs.sound)
 }
 
 function requestNextHint() {

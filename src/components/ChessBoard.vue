@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Chess, type Square } from 'chess.js'
 import piecesImg from '../assets/pieces.json'
 import { evalToWhitePercent, formatCompactScore } from '../core/engine'
 import { t } from '../core/i18n'
+import { playSound } from '../core/sound'
+import { progressStore } from '../core/srs'
 import type { ArrowMark, CircleMark } from '../core/types'
 
 export type BoardToolMode = 'move' | 'arrow' | 'mark' | 'erase' | 'pick-hide' | 'editor'
@@ -107,9 +109,23 @@ const displayPieces = computed<Record<string, string>>(() => {
 })
 
 const selectedSquare = ref<string>('')
+const holdingSquare = ref<string>('')
+const shakeSquare = ref<string>('')
 const keyboardCursor = ref<number>(28) // e4 default
 const pendingPromotion = ref<{ from: string; to: string; color: 'w' | 'b' } | null>(null)
 const boardEl = ref<HTMLElement | null>(null)
+
+// Smooth FLIP slide animation state for moving pieces
+interface SlideAnim {
+  dx: number
+  dy: number
+  sliding: boolean
+}
+const slideAnims = ref<Record<string, SlideAnim>>({})
+let slideCleanupTimer: ReturnType<typeof setTimeout> | null = null
+let shakeTimer: ReturnType<typeof setTimeout> | null = null
+let holdTimer: ReturnType<typeof setTimeout> | null = null
+let lastDroppedMove: { from: string; to: string; at: number } | null = null
 
 interface DragState {
   startSquare: string
@@ -117,26 +133,124 @@ interface DragState {
   startX: number
   startY: number
   pointerId: number
+  pointerType: string
   moved: boolean
+  lifted: boolean
   relX: number
   relY: number
 }
 const drag = ref<DragState | null>(null)
 
+function clearHoldTimer() {
+  if (holdTimer) {
+    clearTimeout(holdTimer)
+    holdTimer = null
+  }
+}
+
+onBeforeUnmount(() => {
+  clearHoldTimer()
+  if (slideCleanupTimer) clearTimeout(slideCleanupTimer)
+  if (shakeTimer) clearTimeout(shakeTimer)
+})
+
+function gridCoords(sq: string): [number, number] {
+  const idx = orderedSquares.value.indexOf(sq as Square)
+  if (idx < 0) return [0, 0]
+  return [idx % 8, Math.floor(idx / 8)]
+}
+
+function squareCenter(sq: string): [number, number] {
+  const [col, row] = gridCoords(sq)
+  return [col + 0.5, row + 0.5]
+}
+
+function triggerPieceSlide(from: string, to: string, pieceCode: string | undefined) {
+  if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return
+  const pairs: [string, string][] = [[from, to]]
+
+  // Also animate the rook smoothly during kingside / queenside castling!
+  if (pieceCode && pieceCode.toLowerCase() === 'k') {
+    if (from === 'e1' && to === 'g1') pairs.push(['h1', 'f1'])
+    else if (from === 'e1' && to === 'c1') pairs.push(['a1', 'd1'])
+    else if (from === 'e8' && to === 'g8') pairs.push(['h8', 'f8'])
+    else if (from === 'e8' && to === 'c8') pairs.push(['a8', 'd8'])
+  }
+
+  const initial: Record<string, SlideAnim> = {}
+  for (const [f, dst] of pairs) {
+    const [fx, fy] = gridCoords(f)
+    const [tx, ty] = gridCoords(dst)
+    initial[dst] = { dx: (fx - tx) * 100, dy: (fy - ty) * 100, sliding: false }
+  }
+
+  slideAnims.value = initial
+  if (slideCleanupTimer) clearTimeout(slideCleanupTimer)
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const next: Record<string, SlideAnim> = {}
+      for (const key of Object.keys(initial)) {
+        next[key] = { dx: 0, dy: 0, sliding: true }
+      }
+      slideAnims.value = next
+    })
+  })
+
+  slideCleanupTimer = setTimeout(() => {
+    slideAnims.value = {}
+  }, 240)
+}
+
+function pieceSlideStyle(sq: string): Record<string, string> | undefined {
+  const anim = slideAnims.value[sq]
+  if (!anim) return undefined
+  return {
+    transform: `translate3d(${anim.dx}%, ${anim.dy}%, 0)`,
+    transition: anim.sliding ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+    zIndex: '5',
+  }
+}
+
 watch(
-  () => [props.fen, props.inputFen, props.toolMode],
-  () => {
+  () => [props.fen, props.lastMove?.from, props.lastMove?.to] as const,
+  ([newFen, from, to], [oldFen]) => {
     selectedSquare.value = ''
+    holdingSquare.value = ''
     pendingPromotion.value = null
     drag.value = null
+    clearHoldTimer()
+
+    if (
+      props.toolMode !== 'editor' &&
+      !props.blindInput &&
+      newFen !== oldFen &&
+      from &&
+      to &&
+      from !== to
+    ) {
+      const justDropped =
+        lastDroppedMove &&
+        lastDroppedMove.from === from &&
+        lastDroppedMove.to === to &&
+        Date.now() - lastDroppedMove.at < 300
+      if (!justDropped) {
+        triggerPieceSlide(from, to, displayPieces.value[to])
+      }
+    }
   }
 )
 
-function squareCenter(sq: string): [number, number] {
-  const idx = orderedSquares.value.indexOf(sq as Square)
-  if (idx < 0) return [0, 0]
-  return [(idx % 8) + 0.5, Math.floor(idx / 8) + 0.5]
-}
+watch(
+  () => [props.inputFen, props.toolMode],
+  () => {
+    selectedSquare.value = ''
+    holdingSquare.value = ''
+    pendingPromotion.value = null
+    drag.value = null
+    clearHoldTimer()
+  }
+)
 
 function isHidden(sq: string): boolean {
   if (props.toolMode === 'editor') return false
@@ -148,18 +262,21 @@ function isHidden(sq: string): boolean {
   return false
 }
 
+// Active origin square: immediately highlights reachable squares when pressing & holding OR tapping!
+const activeOriginSquare = computed(() => holdingSquare.value || selectedSquare.value)
+
 const legalTargets = computed<string[]>(() => {
   if (
     props.blindInput ||
     !props.showLegal ||
     props.toolMode !== 'move' ||
-    !selectedSquare.value ||
+    !activeOriginSquare.value ||
     !props.interactive
   ) {
     return []
   }
   return logicGame.value
-    .moves({ square: selectedSquare.value as Square, verbose: true })
+    .moves({ square: activeOriginSquare.value as Square, verbose: true })
     .map((m) => m.to)
 })
 
@@ -168,13 +285,24 @@ const isFloatingPiece = computed(() => {
     props.blindInput ||
     !props.interactive ||
     props.toolMode !== 'move' ||
-    !drag.value?.moved ||
+    !drag.value ||
+    (!drag.value.lifted && !drag.value.moved) ||
     isHidden(drag.value.startSquare)
   ) {
     return false
   }
   const piece = logicGame.value.get(drag.value.startSquare as Square)
   return Boolean(piece && piece.color === logicGame.value.turn())
+})
+
+const floatingStyle = computed(() => {
+  if (!drag.value) return {}
+  // Lift slightly above finger on touchscreens so the player can clearly see the target square
+  const touchOffset = drag.value.pointerType === 'touch' ? -4.8 : 0
+  return {
+    left: `${drag.value.relX * 12.5}%`,
+    top: `${drag.value.relY * 12.5 + touchOffset}%`,
+  }
 })
 
 const renderedArrows = computed(() => {
@@ -209,14 +337,30 @@ const evalBadge = computed(() =>
   props.evalScore == null ? '' : formatCompactScore(props.evalScore)
 )
 
-function attemptMove(from: string, to: string, promotion?: 'q' | 'r' | 'b' | 'n') {
+function triggerIllegalFeedback(sq: string) {
+  playSound('illegal', progressStore.state.prefs.sound)
+  shakeSquare.value = sq
+  if (shakeTimer) clearTimeout(shakeTimer)
+  shakeTimer = setTimeout(() => {
+    shakeSquare.value = ''
+  }, 340)
+  emit('illegal')
+}
+
+function attemptMove(
+  from: string,
+  to: string,
+  promotion?: 'q' | 'r' | 'b' | 'n',
+  viaDrag = false
+) {
   const g = logicGame.value
   const legalMoves = g.moves({ square: from as Square, verbose: true })
   const matching = legalMoves.filter((m) => m.to === to)
 
   if (!matching.length) {
     selectedSquare.value = ''
-    emit('illegal')
+    holdingSquare.value = ''
+    triggerIllegalFeedback(to)
     return
   }
 
@@ -226,15 +370,22 @@ function attemptMove(from: string, to: string, promotion?: 'q' | 'r' | 'b' | 'n'
     return
   }
 
+  if (viaDrag) {
+    lastDroppedMove = { from, to, at: Date.now() }
+  } else {
+    lastDroppedMove = null
+  }
+
   pendingPromotion.value = null
   selectedSquare.value = ''
+  holdingSquare.value = ''
   emit('move', { from, to, promotion })
 }
 
 function choosePromotion(piece: 'q' | 'r' | 'b' | 'n') {
   if (!pendingPromotion.value) return
   const { from, to } = pendingPromotion.value
-  attemptMove(from, to, piece)
+  attemptMove(from, to, piece, false)
 }
 
 function squareFromPoint(clientX: number, clientY: number): { sq: string; relX: number; relY: number } {
@@ -259,16 +410,42 @@ function onPointerDown(e: PointerEvent, sq: string) {
   } catch {
     // JSDOM / unsupported pointer capture
   }
+
   const pos = squareFromPoint(e.clientX, e.clientY)
+  const pointerType = e.pointerType || 'mouse'
   drag.value = {
     startSquare: sq,
     currentSquare: sq,
     startX: e.clientX,
     startY: e.clientY,
     pointerId: e.pointerId,
+    pointerType,
     moved: false,
+    lifted: false,
     relX: pos.relX,
     relY: pos.relY,
+  }
+
+  // In move mode: immediately highlight reachable squares & start press-and-hold lift timer!
+  if (props.toolMode === 'move' && props.interactive && !props.blindInput) {
+    const g = logicGame.value
+    if (!g.isGameOver() && g.get(sq as Square)?.color === g.turn()) {
+      holdingSquare.value = sq
+      playSound('pickup', progressStore.state.prefs.sound)
+      clearHoldTimer()
+      holdTimer = setTimeout(() => {
+        if (drag.value && drag.value.startSquare === sq) {
+          drag.value.lifted = true
+          if (pointerType === 'touch' && typeof navigator !== 'undefined' && navigator.vibrate) {
+            try {
+              navigator.vibrate(10)
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }, 130)
+    }
   }
 }
 
@@ -279,19 +456,27 @@ function onPointerMove(e: PointerEvent) {
   d.currentSquare = pos.sq
   d.relX = pos.relX
   d.relY = pos.relY
-  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 7) {
+  if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 6) {
     d.moved = true
+    d.lifted = true
+    clearHoldTimer()
   }
 }
 
 function onPointerUp(e: PointerEvent) {
   onPointerMove(e)
+  clearHoldTimer()
   const d = drag.value
   if (!d || d.pointerId !== e.pointerId) return
   drag.value = null
+  holdingSquare.value = ''
+
   const from = d.startSquare
   const to = d.currentSquare
-  if (!to) return
+  if (!to) {
+    // Dropped outside board: cancel cleanly without illegal beep
+    return
+  }
 
   if (props.toolMode === 'editor') {
     emit('editor-action', { from, to })
@@ -322,7 +507,7 @@ function onPointerUp(e: PointerEvent) {
     return
   }
 
-  // Standard move interaction
+  // Standard move interaction (supports both press-and-hold drag & tap-to-move)
   if (!props.interactive) return
   const g = logicGame.value
   if (g.isGameOver()) return
@@ -330,14 +515,21 @@ function onPointerUp(e: PointerEvent) {
   const owns = (s: string) => g.get(s as Square)?.color === g.turn()
 
   if (from !== to && owns(from)) {
-    attemptMove(from, to)
+    attemptMove(from, to, undefined, d.moved || d.lifted)
     return
   }
   if (owns(to)) {
-    selectedSquare.value = selectedSquare.value === to ? '' : to
+    // If user held & released back on the same square, keep it selected so reachable area stays visible
+    selectedSquare.value = d.lifted ? to : selectedSquare.value === to ? '' : to
   } else if (selectedSquare.value) {
-    attemptMove(selectedSquare.value, to)
+    attemptMove(selectedSquare.value, to, undefined, false)
   }
+}
+
+function onPointerCancel() {
+  clearHoldTimer()
+  drag.value = null
+  holdingSquare.value = ''
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -362,14 +554,18 @@ function onKeyDown(e: KeyboardEvent) {
     const sq = orderedSquares.value[keyboardCursor.value]
     const g = logicGame.value
     if (!selectedSquare.value) {
-      if (g.get(sq)?.color === g.turn()) selectedSquare.value = sq
+      if (g.get(sq)?.color === g.turn()) {
+        selectedSquare.value = sq
+        playSound('pickup', progressStore.state.prefs.sound)
+      }
     } else if (selectedSquare.value === sq) {
       selectedSquare.value = ''
     } else {
-      attemptMove(selectedSquare.value, sq)
+      attemptMove(selectedSquare.value, sq, undefined, false)
     }
   } else if (e.key === 'Escape') {
     selectedSquare.value = ''
+    holdingSquare.value = ''
     pendingPromotion.value = null
   }
 }
@@ -419,12 +615,13 @@ const pieceLookup = piecesImg as Record<string, string>
       <div
         ref="boardEl"
         class="chess-board"
+        :class="{ 'is-dragging': isFloatingPiece }"
         role="grid"
         tabindex="0"
         aria-label="Chessboard"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
-        @pointercancel="drag = null"
+        @pointercancel="onPointerCancel"
         @keydown="onKeyDown"
         @contextmenu.prevent
       >
@@ -442,7 +639,18 @@ const pieceLookup = piecesImg as Record<string, string>
                 toolMode !== 'editor' &&
                 lastMove &&
                 (lastMove.from === sq || lastMove.to === sq),
-              selected: selectedSquare === sq,
+              selected: activeOriginSquare === sq,
+              reachable: legalTargets.includes(sq),
+              'drop-valid':
+                isFloatingPiece &&
+                drag?.currentSquare === sq &&
+                legalTargets.includes(sq),
+              'drop-invalid':
+                isFloatingPiece &&
+                drag?.currentSquare === sq &&
+                sq !== drag.startSquare &&
+                !legalTargets.includes(sq),
+              'tile-shake': shakeSquare === sq,
               danger:
                 toolMode !== 'editor' &&
                 displayGame.isCheck() &&
@@ -456,16 +664,28 @@ const pieceLookup = piecesImg as Record<string, string>
           <span v-if="idx % 8 === 0" class="coord rank">{{ sq[1] }}</span>
           <span v-if="idx >= 56" class="coord file">{{ sq[0] }}</span>
 
+          <!-- Ghost silhouette at origin while dragging -->
           <img
             v-if="
               !isHidden(sq) &&
               displayPieces[sq] &&
-              !(isFloatingPiece && drag?.startSquare === sq)
+              isFloatingPiece &&
+              drag?.startSquare === sq
             "
             :src="pieceLookup[displayPieces[sq]]"
             draggable="false"
             alt=""
+            class="piece-img drag-origin-ghost"
+          />
+
+          <!-- Active piece with smooth FLIP slide transition -->
+          <img
+            v-else-if="!isHidden(sq) && displayPieces[sq]"
+            :src="pieceLookup[displayPieces[sq]]"
+            draggable="false"
+            alt=""
             class="piece-img"
+            :style="pieceSlideStyle(sq)"
           />
 
           <div v-if="threats[sq]" :class="['threat-zone', threats[sq]]" />
@@ -518,16 +738,14 @@ const pieceLookup = piecesImg as Record<string, string>
           </g>
         </svg>
 
-        <!-- Floating Drag Piece -->
+        <!-- Floating Lifted Drag Piece (touch-offset & elevated) -->
         <img
           v-if="isFloatingPiece && drag"
           class="floating-piece"
+          :class="{ 'is-touch': drag.pointerType === 'touch' }"
           :src="pieceLookup[displayPieces[drag.startSquare]]"
           alt=""
-          :style="{
-            left: `${drag.relX * 12.5}%`,
-            top: `${drag.relY * 12.5}%`,
-          }"
+          :style="floatingStyle"
         />
 
         <!-- Inline Promotion Picker (always matches active turn color!) -->

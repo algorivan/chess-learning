@@ -798,6 +798,44 @@ textarea {
   box-shadow: inset 0 0 0 4px #22664e;
 }
 
+.tile.reachable {
+  box-shadow: inset 0 0 0 2px rgba(20, 94, 72, 0.28);
+}
+
+.tile.drop-valid {
+  background: #9fc490 !important;
+  box-shadow: inset 0 0 0 4px #137356;
+}
+
+.tile.drop-invalid {
+  box-shadow: inset 0 0 0 3px rgba(188, 56, 54, 0.55);
+}
+
+.tile.tile-shake {
+  animation: tileShake 0.32s ease;
+  box-shadow: inset 0 0 0 4px #bc3836;
+}
+
+@keyframes tileShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+
+.chess-board.is-dragging {
+  cursor: grabbing;
+}
+
 .tile.danger {
   background: #e57e6c;
 }
@@ -832,14 +870,24 @@ textarea {
   position: absolute;
   filter: drop-shadow(0 2px 1.5px rgba(32, 18, 9, 0.25));
   pointer-events: none;
-  transition: transform 0.14s ease;
+  will-change: transform;
+}
+
+.drag-origin-ghost {
+  opacity: 0.3;
+  transform: scale(0.92);
 }
 
 .floating-piece {
-  width: 12.5%;
-  height: 12.5%;
-  transform: translate(-50%, -50%) scale(1.06);
-  z-index: 6;
+  width: 13.5%;
+  height: 13.5%;
+  transform: translate(-50%, -50%) scale(1.16);
+  filter: drop-shadow(0 10px 14px rgba(24, 14, 6, 0.42));
+  z-index: 9;
+}
+
+.floating-piece.is-touch {
+  transform: translate(-50%, -50%) scale(1.28);
 }
 
 .legal-dot {

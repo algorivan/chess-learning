@@ -21,3 +21,15 @@ const licenseSrc = path.join(stockfishRoot, 'Copying.txt')
 if (fs.existsSync(licenseSrc)) {
   fs.copyFileSync(licenseSrc, path.join(publicDir, 'stockfish-license.txt'))
 }
+
+// Copy any ElevenLabs-generated sound assets from src/assets/sounds into public/sounds
+const soundsSrc = path.join(__dirname, 'src', 'assets', 'sounds')
+const soundsDest = path.join(publicDir, 'sounds')
+if (fs.existsSync(soundsSrc)) {
+  fs.mkdirSync(soundsDest, { recursive: true })
+  for (const file of fs.readdirSync(soundsSrc)) {
+    if (/\.(mp3|ogg|wav)$/i.test(file)) {
+      fs.copyFileSync(path.join(soundsSrc, file), path.join(soundsDest, file))
+    }
+  }
+}

@@ -61,6 +61,57 @@ describe('ChessBoard regression tests', () => {
     // Must render BLACK queen (`q`), NOT White queen (`Q`)!
     expect(queenBtn.attributes('src')).toBe((piecesImg as Record<string, string>).q)
   })
+
+  it('highlights reachable squares immediately on press, lifts piece on hold/drag, and flags illegal drop', async () => {
+    const wrapper = mount(ChessBoard, {
+      props: {
+        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        interactive: true,
+        showLegal: true,
+      },
+    })
+
+    const boardEl = wrapper.find('.chess-board').element as HTMLElement
+    boardEl.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 800, height: 800, right: 800, bottom: 800, x: 0, y: 0, toJSON: () => {} }) as DOMRect
+
+    // Press e2 pawn (col 4 -> x=450, row 6 -> y=650)
+    await wrapper.find('[data-square="e2"]').trigger('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 450,
+      clientY: 650,
+    })
+    await nextTick()
+
+    // Reachable squares e3 and e4 must be highlighted immediately while holding!
+    expect(wrapper.find('[data-square="e3"]').classes()).toContain('reachable')
+    expect(wrapper.find('[data-square="e4"]').classes()).toContain('reachable')
+
+    // Drag to valid square e4 (row 4 -> y=450)
+    await wrapper.find('.chess-board').trigger('pointermove', {
+      isPrimary: true,
+      pointerId: 10,
+      clientX: 450,
+      clientY: 450,
+    })
+    await nextTick()
+    expect(wrapper.find('.floating-piece').exists()).toBe(true)
+    expect(wrapper.find('[data-square="e4"]').classes()).toContain('drop-valid')
+
+    // Drag further to illegal square e5 (row 3 -> y=350) and release
+    await wrapper.find('.chess-board').trigger('pointerup', {
+      isPrimary: true,
+      pointerId: 10,
+      clientX: 450,
+      clientY: 350,
+    })
+    await nextTick()
+    expect(wrapper.emitted('illegal')).toBeTruthy()
+    expect(wrapper.find('[data-square="e5"]').classes()).toContain('tile-shake')
+  })
 })
 
 describe('App dual-mode & bilingual EN/ID UI', () => {

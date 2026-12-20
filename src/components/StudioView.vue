@@ -29,7 +29,7 @@ import ChessBoard, { type BoardToolMode } from './ChessBoard.vue'
 import Icon from './Icon.vue'
 import piecesImg from '../assets/pieces.json'
 import { t } from '../core/i18n'
-import { playSound } from '../core/sound'
+import { playMoveSound, playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
 import type { ArrowMark, CircleMark, LabKind } from '../core/types'
 
@@ -228,7 +228,7 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
   try {
     moved = g.move(payload)
   } catch {
-    playSound('wrong', progressStore.state.prefs.sound)
+    playSound('illegal', progressStore.state.prefs.sound)
     emit('toast', t('illegalMove'))
     return
   }
@@ -237,7 +237,7 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
   goTo(cursor.value + 1)
   clockActiveSide.value = g.turn()
   if (g.isGameOver()) pauseClock()
-  playSound(moved.captured ? 'capture' : moved.san.includes('+') ? 'check' : 'move', progressStore.state.prefs.sound)
+  playMoveSound(moved, progressStore.state.prefs.sound, g)
 }
 
 function handleDrawArrow(payload: { from: string; to: string }) {
@@ -556,6 +556,7 @@ const pieceLookup = piecesImg as Record<string, string>
       @erase-square="handleEraseSquare"
       @toggle-hide="handleToggleHide"
       @editor-action="handleEditorAction"
+      @illegal="emit('toast', t('illegalMove'))"
     >
       <template #footer>
         <div

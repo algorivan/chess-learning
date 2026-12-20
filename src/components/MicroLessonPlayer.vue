@@ -12,7 +12,7 @@ import {
 import ChessBoard from './ChessBoard.vue'
 import Icon from './Icon.vue'
 import { pick, t } from '../core/i18n'
-import { playSound } from '../core/sound'
+import { playMoveSound, playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
 import type { ArrowMark, CircleMark, MicroLesson } from '../core/types'
 
@@ -89,10 +89,7 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
     feedbackText.value = pick(accepted.feedback)
     feedbackTone.value = 'success'
     stepSolved.value = true
-    playSound(
-      move.san.includes('#') ? 'solve' : move.captured ? 'capture' : move.san.includes('+') ? 'check' : 'move',
-      progressStore.state.prefs.sound
-    )
+    playMoveSound(move, progressStore.state.prefs.sound, game)
 
     if (accepted.reply) {
       const replySan = accepted.reply
@@ -103,7 +100,7 @@ function handleMove(payload: { from: string; to: string; promotion?: 'q' | 'r' |
           const r = nextGame.move(replySan)
           currentFen.value = nextGame.fen()
           lastMove.value = { from: r.from, to: r.to }
-          playSound(r.captured ? 'capture' : 'move', progressStore.state.prefs.sound)
+          playMoveSound(r, progressStore.state.prefs.sound, nextGame)
         } catch {
           // ignore if step changed
         }

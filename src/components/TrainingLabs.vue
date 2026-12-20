@@ -19,7 +19,7 @@ import {
   stopEngine,
 } from '../core/engine'
 import { lang, pick, t } from '../core/i18n'
-import { playSound } from '../core/sound'
+import { playMoveSound, playSound } from '../core/sound'
 import { progressStore } from '../core/srs'
 import { SAMPLE_PGN } from '../data/curriculum'
 import type { ArrowMark, EngineEval, LabKind, PuzzleItem } from '../core/types'
@@ -304,11 +304,11 @@ function handleBoardMove(payload: {
   try {
     m = g.move(payload)
   } catch {
-    playSound('wrong', progressStore.state.prefs.sound)
+    playSound('illegal', progressStore.state.prefs.sound)
     return
   }
 
-  playSound(m.captured ? 'capture' : m.san.includes('+') ? 'check' : 'move', progressStore.state.prefs.sound)
+  playMoveSound(m, progressStore.state.prefs.sound, g)
 
   switch (props.kind) {
     case 'candidate': {
@@ -505,11 +505,12 @@ function maybePlayComputer() {
     const res = await evaluate(displayFen.value, playDepth.value, 900)
     evalScore.value = res.value
     if (res.move) {
-      const m = new Chess(displayFen.value).move(res.move)
+      const nextGame = new Chess(displayFen.value)
+      const m = nextGame.move(res.move)
       playMoves.value.push(m.san)
       displayFen.value = m.after
       lastMove.value = { from: m.from, to: m.to }
-      playSound(m.captured ? 'capture' : m.san.includes('+') ? 'check' : 'move', progressStore.state.prefs.sound)
+      playMoveSound(m, progressStore.state.prefs.sound, nextGame)
     }
   })
 }
