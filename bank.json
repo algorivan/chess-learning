@@ -1,0 +1,467 @@
+[
+  {
+    "group": "Foundations",
+    "name": "Knight jump",
+    "desc": "Which jump captures the rook?",
+    "fen": "7k/8/8/8/4r3/2N5/8/6K1 w - - 0 1",
+    "line": [
+      "Nxe4"
+    ]
+  },
+  {
+    "group": "Foundations",
+    "name": "Block the check",
+    "desc": "Can the bishop shield the king?",
+    "fen": "4r2k/8/8/8/2B5/8/8/4K3 w - - 0 1",
+    "line": [
+      "Be2"
+    ]
+  },
+  {
+    "group": "Foundations",
+    "name": "Queen or draw?",
+    "desc": "Find mate in one. The king must be in check.",
+    "fen": "7k/8/5K2/8/6Q1/8/8/8 w - - 0 1",
+    "line": [
+      "Qg7#"
+    ]
+  },
+  {
+    "group": "Foundations",
+    "name": "The seventh rank",
+    "desc": "Promote to a queen. Which way does the pawn move?",
+    "fen": "8/2P5/8/7k/8/8/8/6K1 w - - 0 1",
+    "line": [
+      "c8=Q"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Pin",
+    "desc": "Pin the knight to its king.",
+    "fen": "4k3/8/4n3/8/8/8/8/R5K1 w - - 0 1",
+    "line": [
+      "Re1"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Skewer",
+    "desc": "Check the king along the same line as its queen.",
+    "fen": "4q3/8/8/4k3/8/8/7K/R7 w - - 0 1",
+    "line": [
+      "Re1+"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Knight fork",
+    "desc": "How can the knight check the king and attack the rook?",
+    "fen": "r3k3/8/8/3N4/8/8/8/6K1 w - - 0 1",
+    "line": [
+      "Nc7+"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Discovered attack",
+    "desc": "Capture the rook and uncover a check.",
+    "fen": "4k3/8/r7/8/8/8/4B3/4R1K1 w - - 0 1",
+    "line": [
+      "Bxa6+"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Double check",
+    "desc": "Give check with two pieces at once.",
+    "fen": "4k3/8/8/8/8/8/4B3/4R1K1 w - - 0 1",
+    "line": [
+      "Bb5+"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Back-rank mate",
+    "desc": "Three pawns trap the king. Find mate in one.",
+    "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
+    "line": [
+      "Rd8#"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Decoy",
+    "desc": "Lure the king to h8 and fork the queen.",
+    "fen": "3q2k1/5p2/8/6N1/8/8/8/1K5R w - - 0 1",
+    "line": [
+      "Rh8+",
+      "Kxh8",
+      "Nxf7+"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Deflection",
+    "desc": "Draw the rook away from its queen.",
+    "fen": "3r2k1/8/8/3q4/2Q5/8/8/5RK1 w - - 0 1",
+    "line": [
+      "Rf8+",
+      "Rxf8",
+      "Qxd5+"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Remove the guard",
+    "desc": "Which piece guards the queen? Remove it first.",
+    "fen": "6k1/1p6/2n5/1B2q3/8/8/4Q3/6K1 w - - 0 1",
+    "line": [
+      "Bxc6",
+      "bxc6",
+      "Qxe5"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Zugzwang",
+    "desc": "White has just played Kb5. Which pawn has lost its guard?",
+    "fen": "8/8/8/1K1p4/3Pk3/8/8/8 b - - 0 1",
+    "line": [
+      "Kxd4"
+    ]
+  },
+  {
+    "group": "Tactics",
+    "name": "Two tricks",
+    "desc": "Lure the king onto a diagonal, then skewer the rook.",
+    "fen": "8/4r3/2k5/2n5/8/8/1B6/2R3K1 w - - 0 1",
+    "line": [
+      "Rxc5+",
+      "Kxc5",
+      "Ba3+",
+      "Kb5",
+      "Bxe7"
+    ]
+  },
+  {
+    "group": "Mastery",
+    "name": "Pinned defender",
+    "desc": "Which rook can the bishop safely take?",
+    "fen": "5k2/5p1p/4r3/8/2B5/8/P7/5R1K w - - 0 1",
+    "line": [
+      "Bxe6"
+    ]
+  },
+  {
+    "group": "Mastery",
+    "name": "Pawn support",
+    "desc": "The black king is in check. Which pawn is safe to capture?",
+    "fen": "8/8/3k4/4P3/8/5P2/8/K7 b - - 0 1",
+    "line": [
+      "Kxe5"
+    ]
+  },
+  {
+    "group": "Mastery",
+    "name": "Underpromotion",
+    "desc": "A queen would stalemate. Find mate in two.",
+    "fen": "8/k1P5/2K5/8/8/8/8/8 w - - 0 1",
+    "line": [
+      "c8=R",
+      "Ka6",
+      "Ra8#"
+    ]
+  },
+  {
+    "group": "Mastery",
+    "name": "One pawn changes it",
+    "desc": "Black has a pawn this time. Promote to a queen and mate in two.",
+    "fen": "8/k1P5/2K4p/8/8/8/8/8 w - - 0 1",
+    "line": [
+      "c8=Q",
+      "h5",
+      "Qb7#"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 409",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "4r1k1/5p2/6p1/bR2BP2/8/7P/7K/8 b - - 0 1",
+    "line": [
+      "Rxe5",
+      "Rxe5",
+      "Bc7"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 410",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "8/p2r4/1p4k1/3p1b2/P2P4/1P4P1/6BK/5R2 w - - 0 1",
+    "line": [
+      "Rxf5",
+      "Kxf5",
+      "Bh3+"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 411",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "3q2k1/p3bpp1/4p2p/1p2P3/3r1B2/P4Q1P/1P3PP1/2R3K1 b - - 0 1",
+    "line": [
+      "Rxf4",
+      "Qxf4",
+      "Bg5"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 412",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "r4rk1/pp1q3p/4nPp1/2p2n2/2Pp1P2/3Q4/PP1B2BP/4RR1K w - - 0 1",
+    "line": [
+      "Rxe6",
+      "Qxe6",
+      "Bd5"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 413",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "6k1/p4rp1/1p5p/2p5/P2rB3/2R1K3/6PP/4R3 b - - 0 1",
+    "line": [
+      "Rxe4+",
+      "Kxe4",
+      "Re7+"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 414",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "8/k5pp/p4p2/1p6/8/1PR1nPBP/P1P1r3/2K5 w - - 0 1",
+    "line": [
+      "Rxe3",
+      "Rxe3",
+      "Bf2"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 415",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "r3kn2/pp1b4/3p2p1/2pPn3/2P1B3/2P3P1/P2K2P1/5R1R w - - 0 1",
+    "line": [
+      "Rxf8+",
+      "Kxf8",
+      "Rh8+",
+      "Ke7",
+      "Rxa8"
+    ]
+  },
+  {
+    "group": "Intermediate",
+    "name": "Puzzle 416",
+    "desc": "Find the winning combination. Watch how the defender moves.",
+    "fen": "b1r3k1/1q1pb1pp/pn2p3/Bp2Pp2/2rN1P2/PP1Q1N1P/2P3P1/R1R3K1 b - - 0 1",
+    "line": [
+      "Rxd4",
+      "Qxd4",
+      "Bc5"
+    ]
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 1",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/1Q6/8/5K2/k7/B7/8/8 w - - 11 22",
+    "line": [
+      "Qb4#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/D5EeLCR2"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 7",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/2K5/4Q3/1k6 w - - 17 28",
+    "line": [
+      "Qb2#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/WEgjdtqF"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 13",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/1R6/2K5/k7 w - - 21 27",
+    "line": [
+      "Ra3#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/gHOfRMuI"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 16",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/1R4K1/8/6k1 w - - 19 16",
+    "line": [
+      "Rb1#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/rPXHxESm"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 18",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "6K1/6N1/5pkp/5rp1/6P1/8/8/7r w - - 2 7",
+    "line": [
+      "gxf5#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/dWz6c9sm"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 19",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/8/p1K5/k1N5 w - - 0 9",
+    "line": [
+      "Nb3#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/dMcAlBol"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 21",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "7k/8/5NK1/6N1/3p4/8/8/8 w - - 0 3",
+    "line": [
+      "Nf7#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/Z0Ix6wbE"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 22",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "7k/5K2/8/6N1/7N/8/8/3q4 w - - 0 5",
+    "line": [
+      "Ng6#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/Bea0AtW3"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 23",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/3N4/NK6/3p4/k7 w - - 0 6",
+    "line": [
+      "Ndc2#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/vTyOLOfG"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 26",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "1Q6/3P4/8/8/8/3K4/8/3k4 w - - 1 43",
+    "line": [
+      "Qb1#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/XeMyemcY"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 37",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "6Q1/5K2/5P1k/3p4/8/8/8/4q3 w - - 1 17",
+    "line": [
+      "Qg6#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/mZc4gUiT"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 38",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "3r4/8/8/8/2b5/1k6/8/1K6 b - - 9 57",
+    "line": [
+      "Rd1#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/MR1I6ArV"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 39",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "6Q1/5K2/7k/1p6/1P6/8/8/2q5 w - - 1 23",
+    "line": [
+      "Qg6#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/ZU5LFLte"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 42",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/1K6/p2R4/1k6 w - - 1 11",
+    "line": [
+      "Rd1#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/Ov7Q0zBq"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 43",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/2K5/7R/n1k5 w - - 6 9",
+    "line": [
+      "Rh1#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/ABSHjnqB"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 46",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/k1K5/8/8/8/8/1R6/8 w - - 38 20",
+    "line": [
+      "Ra2#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/IesVZTAo"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 59",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "1R6/8/8/8/8/8/k1K5/8 w - - 15 35",
+    "line": [
+      "Ra8#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/fG9V6YrK"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 62",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "8/8/8/8/8/2K5/2Q5/k7 w - - 1 10",
+    "line": [
+      "Qb2#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/RSRNDKTN"
+  },
+  {
+    "group": "Endgame",
+    "name": "Endgame 64",
+    "desc": "Find mate in one. Which squares can the king escape to?",
+    "fen": "3n4/2n5/7p/5K1k/1bp5/5nP1/4B3/8 w - - 1 14",
+    "line": [
+      "Bxf3#"
+    ],
+    "url": "https://lichess.org/study/ku2td8E8/tosVYTl3"
+  }
+]
