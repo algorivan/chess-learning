@@ -27,7 +27,7 @@
 
 body {
   margin: 0;
-  min-height: 100dvh;
+  min-height: 100vh;
   background: radial-gradient(ellipse at 50% 18%, var(--bg-top), var(--bg-bottom));
   color: var(--ink);
   font: 500 15px/1.5 'DM Sans', system-ui, -apple-system, sans-serif;
@@ -103,7 +103,7 @@ textarea:focus-visible,
 /* ==================== APP SHELL & HEADER ==================== */
 
 .app-shell {
-  min-height: 100dvh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -665,7 +665,7 @@ textarea {
 .workspace-grid,
 .studio-layout {
   --board-size: min(
-    calc(100dvh - var(--header-h) - 48px),
+    calc(100vh - var(--header-h) - 48px),
     calc(100vw - var(--panel-w) - 96px),
     760px
   );
@@ -674,12 +674,12 @@ textarea {
   justify-content: center;
   gap: clamp(16px, 2.2vw, 30px);
   padding: 20px clamp(12px, 2.5vw, 28px);
-  min-height: calc(100dvh - var(--header-h));
+  min-height: calc(100vh - var(--header-h));
 }
 
 .studio-layout {
   --board-size: min(
-    calc(100dvh - var(--header-h) - 48px),
+    calc(100vh - var(--header-h) - 48px),
     calc(100vw - var(--panel-w) - 180px),
     760px
   );
@@ -687,7 +687,7 @@ textarea {
 
 .studio-layout.wide {
   --board-size: min(
-    calc(100dvh - var(--header-h) - 36px),
+    calc(100vh - var(--header-h) - 36px),
     calc(100vw - 140px),
     880px
   );
@@ -2182,7 +2182,7 @@ textarea {
 
 .modal-card {
   width: min(460px, 100%);
-  max-height: 92dvh;
+  max-height: 92vh;
   overflow-y: auto;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -2266,7 +2266,7 @@ textarea {
 
 .studio-layout.smartboard-active {
   --board-size: min(
-    calc(100dvh - var(--header-h) - 142px),
+    calc(100vh - var(--header-h) - 142px),
     calc(100vw - var(--panel-w) - 180px),
     700px
   );
@@ -2404,7 +2404,7 @@ textarea {
 /* Fullscreen Freeze & 5-Table Pairings */
 .freeze-shell {
   width: min(96vw, 940px);
-  max-height: 96dvh;
+  max-height: 96vh;
   background: var(--paper);
   border: 2px solid var(--brass);
   border-radius: 20px;
@@ -2445,7 +2445,7 @@ textarea {
 }
 
 .freeze-board-wrap {
-  --board-size: min(72dvh, 84vw, 680px);
+  --board-size: min(72vh, 84vw, 680px);
 }
 
 .round-timer-bar {
@@ -2514,5 +2514,17 @@ textarea {
   .studio-layout.smartboard-active {
     --board-size: min(calc(100vw - 32px), 560px);
     align-items: center;
+  }
+}
+
+/* Some classroom WebViews cannot parse min() or clamp(). Give the
+   board itself a square even when the layout's size formula is invalid. */
+@supports not (width: min(50vw, 50vh)) {
+  .board-stage {
+    --board-size: 48vw;
+  }
+  .board-frame { padding: 8px; }
+  @media (max-width: 960px) {
+    .board-stage, .board-stage.has-eval { --board-size: 84vw; }
   }
 }
