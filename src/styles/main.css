@@ -2508,3 +2508,11 @@ textarea {
     flex-direction: column;
   }
 }
+
+/* Narrow layouts stack the tools and panel below the board. */
+@media (max-width: 960px) {
+  .studio-layout.smartboard-active {
+    --board-size: min(calc(100vw - 32px), 560px);
+    align-items: center;
+  }
+}

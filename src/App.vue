@@ -13,12 +13,14 @@ const appMode = computed<AppMode>({
   set: (v) => progressStore.setMode(v),
 })
 
+// Always open the teaching board, even after a previous Learn session.
+appMode.value = 'studio'
+
 const fullscreen = ref(false)
 const studioWide = ref(false)
 const settingsOpen = ref(false)
 const studioFen = ref<string | undefined>(undefined)
 const launchLab = ref<{ kind: LabKind; fen?: string; nonce: number } | null>(null)
-const homeNonce = ref(0)
 const toastText = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -47,8 +49,7 @@ function trainFromStudio(payload: { kind: LabKind; fen: string }) {
 }
 
 function goHome() {
-  appMode.value = 'learn'
-  homeNonce.value += 1
+  appMode.value = 'studio'
 }
 
 async function toggleFullscreen() {
@@ -107,7 +108,7 @@ onBeforeUnmount(() => {
       <LearnView
         v-if="appMode === 'learn'"
         :launch-lab="launchLab"
-        :home-nonce="homeNonce"
+        :home-nonce="0"
         @open-studio="openInStudio"
       />
       <StudioView

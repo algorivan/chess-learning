@@ -115,8 +115,13 @@ describe('ChessBoard regression tests', () => {
 })
 
 describe('App dual-mode & bilingual EN/ID UI', () => {
-  it('starts in Learn Mode, switches EN/ID cleanly, and toggles into Studio Mode', async () => {
+  it('starts on the standard Studio board, switches EN/ID cleanly, and toggles into Studio Mode', async () => {
     const wrapper = mount(App)
+    expect(wrapper.findAll('[data-square]')).toHaveLength(64)
+    expect(wrapper.findAll('[data-square] img')).toHaveLength(32)
+    expect(wrapper.find('[data-square="e2"] img').exists()).toBe(true)
+    expect(wrapper.find('[data-square="e4"] img').exists()).toBe(false)
+    await wrapper.findAll('.mode-pill')[0].trigger('click')
     expect(wrapper.text()).toContain('Guided Mastery Path')
     expect(wrapper.find('.lang-toggle').exists()).toBe(true)
 
